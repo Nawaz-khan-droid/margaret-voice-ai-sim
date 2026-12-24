@@ -48,36 +48,37 @@ flowchart LR
     Core -->|"on shutdown"| Telemetry
 ```
 
-- **Distress safety override:** `trigger_distress_support` tool sets a hard `support_mode_active` lockout (`StopResponse` on subsequent turns) and publishes `margaret.support` so the UI shows a calm Support pause banner directing the student to their trainer.
-- **End-of-session feedback:** Clicking **End session** after speaking sends `margaret.feedback.request`; the worker generates concise JSON feedback on **communication, consent, dignity, and next step** (via Gemini, Groq fallback) and returns it on `margaret.feedback` for the post-call summary card.
-- **Failover:** Uses LiveKit's native `FallbackAdapter` for both LLM and TTS. If Cartesia returns an error (such as HTTP `402` out of credits), it falls over to ElevenLabs' free-tier premade voice **Lily** (`pFZP5JQG7iQjIQuC4Bku`) at uncompressed `pcm_24000` (avoiding the plugin's default lossy `mp3_22050_32` and `22050 -> 24000 Hz` resampling).
-- **Turn handling:** `preemptive_generation=False` with dynamic endpointing (`min_delay=0.8s`, `max_delay=3.5s`) so students aren't cut off and partial utterances don't burn extra LLM/TTS credits.
-- **Delivery awareness:** Tracks student speaking pace (WPM) and interruptions per turn and passes a turn-scoped internal delivery cue to Margaret.
+- **Distress safety override:** `trigger_distress_support` tool sets a hard `support_mode_active` lockout (`StopResponse` on subsequent turns) and publishes `margaret.support` so the UI shows a calm Support pause banner directing the visitor to their trainer.
+- **End-of-session feedback:** Clicking **End session** after speaking sends `margaret.feedback.request`; the worker generates concise JSON feedback on **communication, consent, dignity, and next step** (via Gemini, Groq fallback, `420`-token cap) and returns it on `margaret.feedback` for the post-call summary card.
+- **Failover:** Uses LiveKit's native `FallbackAdapter` for both LLM (Gemini `3.5-flash-lite` → Groq `openai/gpt-oss-20b` with `reasoning_effort="low"`) and TTS. If Cartesia returns an error (such as HTTP `402` out of credits), it falls over to ElevenLabs' free-tier premade voice **Lily** (`pFZP5JQG7iQjIQuC4Bku`) at uncompressed `pcm_24000` (avoiding the plugin's default lossy `mp3_22050_32` and `22050 -> 24000 Hz` resampling).
+- **Turn handling:** `preemptive_generation=False`, dynamic endpointing (`min_delay=0.8s`, `max_delay=3.5s`), and `UserTurnLimitOptions(max_words=150, max_duration=45s)` so visitors aren't cut off and runaway turns don't burn extra LLM/TTS credits.
+- **Delivery awareness:** Tracks speaking pace (WPM; `≥150 WPM` fast / `≤125 WPM` calm) and interruptions per turn, injecting a turn-scoped internal delivery cue to Margaret.
 - **Telemetry:** LiveKit Cloud receives worker session reports automatically, backend logs emit `[TURN]`, `[LLM]`, `[TTS]`, `[LATENCY]`, and `[SESSION_SUMMARY]`, and the UI shows one quiet pill (`latency / $cost`) with a collapsible breakdown card (including a fallback notice when TTS failover is active).
-- **Memory model:** Within a single room, `AgentSession` maintains full conversation history in `ChatContext`. Cross-session persistence is intentionally not enabled.
+- **Memory model:** Worker-scoped ephemeral memory per room via `AgentSession`'s `ChatContext` plus `AgentSession(userdata=SessionMemory())` (comforts offered, interruptions, rapport stage, safety flags), explicitly cleared in `ctx.add_shutdown_callback(...)`. Cross-session persistence is intentionally not enabled.
 
 ## Repository Layout
 
 ```text
 margaret-voice-sim/
-├── agent/                      Python 3.12 LiveKit worker (deploy to LiveKit Cloud)
-│   ├── agent.py                Entrypoint, pipeline, failover, caps, transcript + metrics
+├── agent/                      Python 3.12 LiveKit worker (deployed on LiveKit Cloud)
+│   ├── agent.py                Entrypoint, pipeline, failover, caps, safety tool, feedback, shutdown hook
 │   ├── config.py               Constants, verified pricing rates, fail-fast env validation
-│   ├── events.py               DataChannel contracts (margaret.transcript, margaret.metrics)
-│   ├── prompt.py               Versioned persona prompt + WPM/interruption delivery cues
+│   ├── events.py               DataChannel contracts (transcript, metrics, support, feedback)
+│   ├── prompt.py               `margaret-core-v4` prompt, Guardrails, SessionMemory, leak/injection guards, feedback rubric
 │   ├── telemetry.py            Backend cost & provider attribution tracker
+│   ├── livekit.toml            LiveKit Cloud project/agent ID (`CA_bFipvapTgbtb`, no secrets)
 │   ├── Dockerfile              Container image for LiveKit Cloud deployment
 │   ├── .dockerignore
 │   ├── requirements.txt
 │   ├── scripts/smoke_test.py   Joins a test room and expects the greeting transcript
-│   ├── tests/test_core.py      Unit tests for pure helpers and cost math
+│   ├── tests/test_core.py      Unit tests (18 tests) for config, events, prompt, memory, safety, cost math
 │   └── .env.example
 ├── web/                        Next.js App Router UI (deploy to Vercel)
-│   ├── app/page.tsx            Idle screen, token request, LiveKitRoom lifecycle
+│   ├── app/page.tsx            Idle screen, feedback card, token request, LiveKitRoom lifecycle
 │   ├── app/api/token/route.ts  Mints scoped LiveKit tokens with IP rate limiting
-│   ├── components/SessionView.tsx  Call panel, controls, transcript, compact metrics pill
+│   ├── components/SessionView.tsx  Call panel, Support pause banner, controls, transcript, compact metrics pill
 │   ├── lib/contract.ts         UI half of the wire contracts + defensive parsers
-│   ├── lib/rateLimit.ts        Bounded sliding-window IP rate limiter
+│   ├── lib/rateLimit.ts        Upstash Redis REST + local in-memory fallback (4 sessions / 24h UTC)
 │   └── .env.example
 ├── .vercelignore               Belt-and-suspenders exclusion of agent/ on Vercel
 ├── .gitignore
@@ -146,16 +147,16 @@ pnpm --dir web build
 
 ### 2. Python worker on LiveKit Cloud
 
-Install the LiveKit CLI (`lk`), authenticate once (`lk cloud auth`), then from `agent/`:
+Currently deployed to LiveKit Cloud (`ap-south`, production): agent **`CA_bFipvapTgbtb`**, version **`gAA2nWSBkNPq`** (recorded in `agent/livekit.toml`).
+
+To redeploy after changes (with `lk` CLI authenticated via `lk cloud auth`):
 
 ```powershell
 cd agent
-lk agent create
-# or after initial setup:
 lk agent deploy
 ```
 
-Set secrets in LiveKit Cloud (`DEEPGRAM_API_KEY`, `GOOGLE_API_KEY`, `CARTESIA_API_KEY`, `ELEVEN_API_KEY`, and optional `GROQ_API_KEY`). LiveKit injects `LIVEKIT_URL`, `LIVEKIT_API_KEY`, and `LIVEKIT_API_SECRET` automatically.
+For a brand-new project, run `lk agent create` from `agent/` instead. Set secrets in LiveKit Cloud (`DEEPGRAM_API_KEY`, `GOOGLE_API_KEY`, `CARTESIA_API_KEY`, `ELEVEN_API_KEY`, and optional `GROQ_API_KEY`). LiveKit injects `LIVEKIT_URL`, `LIVEKIT_API_KEY`, and `LIVEKIT_API_SECRET` automatically.
 
 ### 3. Protecting your credits on a public URL
 
@@ -167,7 +168,8 @@ Built-in protections already active:
 - `preemptive_generation=False` and tuned endpointing to avoid wasted LLM/TTS calls
 
 **Before sharing the Vercel URL broadly:**
-- Note that the in-memory limiter in `web/lib/rateLimit.ts` resets on serverless cold starts and doesn't stop distributed traffic. For a public demo, add a shared passcode gate checked in `/api/token` (or use Vercel Deployment Protection on Pro) and set **hard spending caps / monthly limits** directly in your Deepgram, Google AI Studio, Cartesia, ElevenLabs, and LiveKit Cloud dashboards.
+- Without Upstash Redis, the in-memory limiter in `web/lib/rateLimit.ts` resets on serverless cold starts. Link **Upstash Redis (Free Tier)** via Vercel Marketplace so `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN` are injected automatically and the `4 sessions / 24h` limit persists across instances.
+- Set **hard spending caps / monthly limits** directly in your Deepgram, Google AI Studio, Cartesia, ElevenLabs, and LiveKit Cloud dashboards. For tighter private demos, add a shared passcode check in `/api/token` (or Vercel Deployment Protection on Pro).
 
 ## Verified Environment
 

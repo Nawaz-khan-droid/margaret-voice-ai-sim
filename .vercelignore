@@ -1,0 +1,6 @@
+# Keep Vercel deploys strictly scoped to the Next.js app in web/.
+# Also set Vercel Project Settings -> Root Directory to "web".
+.venv
+agent
+README.md
+.playwright-mcp

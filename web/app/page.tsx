@@ -1,0 +1,266 @@
+"use client";
+
+import { useCallback, useState } from "react";
+import { LiveKitRoom } from "@livekit/components-react";
+import { HeartHandshake } from "lucide-react";
+import { SessionView } from "@/components/SessionView";
+import {
+  VOICES,
+  isVoiceProvider,
+  type FeedbackEvent,
+  type VoiceProvider,
+} from "@/lib/contract";
+
+type Phase = "idle" | "connecting" | "active";
+
+interface ActiveConnection {
+  token: string;
+  serverUrl: string;
+  voice: VoiceProvider;
+}
+
+interface TokenResponse {
+  token?: string;
+  serverUrl?: string;
+  voice?: unknown;
+  error?: string;
+}
+
+function FeedbackCard({
+  feedback,
+  onDismiss,
+}: {
+  feedback: FeedbackEvent;
+  onDismiss: () => void;
+}) {
+  return (
+    <section
+      aria-label="Session feedback"
+      className="mb-5 rounded-2xl border border-[var(--border)] bg-white p-5 shadow-sm sm:p-6"
+    >
+      <div className="mb-3 flex items-center justify-between gap-3">
+        <h2 className="text-sm font-semibold text-[var(--ink)]">Session feedback</h2>
+        <button
+          type="button"
+          onClick={onDismiss}
+          className="text-xs font-medium text-[var(--muted)] hover:text-[var(--ink)]"
+        >
+          Dismiss
+        </button>
+      </div>
+      <dl className="space-y-3 text-sm leading-relaxed">
+        <div>
+          <dt className="text-xs font-semibold uppercase tracking-wider text-[var(--muted)]">
+            Communication
+          </dt>
+          <dd className="mt-0.5 text-[var(--ink)]">{feedback.communication}</dd>
+        </div>
+        <div>
+          <dt className="text-xs font-semibold uppercase tracking-wider text-[var(--muted)]">
+            Consent
+          </dt>
+          <dd className="mt-0.5 text-[var(--ink)]">{feedback.consent}</dd>
+        </div>
+        <div>
+          <dt className="text-xs font-semibold uppercase tracking-wider text-[var(--muted)]">
+            Dignity
+          </dt>
+          <dd className="mt-0.5 text-[var(--ink)]">{feedback.dignity}</dd>
+        </div>
+        <div className="border-t border-[var(--border)] pt-3">
+          <dt className="text-xs font-semibold uppercase tracking-wider text-[var(--accent)]">
+            Next time
+          </dt>
+          <dd className="mt-0.5 text-[var(--ink)]">{feedback.nextStep}</dd>
+        </div>
+      </dl>
+    </section>
+  );
+}
+
+export default function HomePage() {
+  const [phase, setPhase] = useState<Phase>("idle");
+  const [voice, setVoice] = useState<VoiceProvider>("cartesia");
+  const [connection, setConnection] = useState<ActiveConnection | null>(null);
+  const [feedback, setFeedback] = useState<FeedbackEvent | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+
+  // Request a room token, then let LiveKitRoom own the WebRTC lifecycle.
+  const startSession = useCallback(async () => {
+    setError(null);
+    setNotice(null);
+    setFeedback(null);
+    setPhase("connecting");
+
+    try {
+      const res = await fetch("/api/token", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ voice }),
+      });
+      const data = (await res.json().catch(() => ({}))) as TokenResponse;
+
+      if (!res.ok || !data.token || !data.serverUrl) {
+        throw new Error(
+          data.error || "Unable to start the session just now. Please try again shortly."
+        );
+      }
+
+      setConnection({
+        token: data.token,
+        serverUrl: data.serverUrl,
+        voice: isVoiceProvider(data.voice) ? data.voice : voice,
+      });
+      setPhase("active");
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : "Unable to start the session just now. Please try again shortly."
+      );
+      setPhase("idle");
+    }
+  }, [voice]);
+
+  // Returning to idle unmounts LiveKitRoom and releases the microphone.
+  const handleDisconnected = useCallback(() => {
+    setConnection(null);
+    setPhase("idle");
+    setNotice("Session ended. Start a new one whenever you are ready.");
+  }, []);
+
+  const handleFeedback = useCallback((next: FeedbackEvent) => {
+    setFeedback(next);
+  }, []);
+
+  // Keep onError stable so useLiveKitRoom does not re-trigger connect() on re-renders.
+  const handleRoomError = useCallback((err: Error) => {
+    console.error("[livekit] room error", err);
+    setError(
+      "We could not connect to the voice room. Check your microphone permission and network, then try again."
+    );
+  }, []);
+
+  return (
+    <main className="mx-auto flex min-h-screen w-full flex-col justify-center px-4 py-10 sm:px-6">
+      <div
+        className={`mx-auto w-full ${phase === "active" ? "max-w-5xl" : "max-w-xl"}`}
+      >
+        <header className="mb-6 flex items-start gap-3">
+          <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#e7efe9] text-[var(--accent)]">
+            <HeartHandshake className="h-6 w-6" aria-hidden="true" />
+          </div>
+          <div>
+            <h1 className="text-xl font-semibold tracking-tight text-[var(--ink)]">
+              Margaret
+            </h1>
+            <p className="mt-0.5 text-sm text-[var(--muted)]">
+              Aged-care communication practice
+            </p>
+          </div>
+        </header>
+
+        {phase !== "active" && feedback && (
+          <FeedbackCard feedback={feedback} onDismiss={() => setFeedback(null)} />
+        )}
+
+        {notice && !error && !feedback && (
+          <p className="mb-5 rounded-xl border border-[var(--border)] bg-white px-4 py-3 text-sm text-[var(--ink)]">
+            {notice}
+          </p>
+        )}
+
+        {error && (
+          <p
+            role="alert"
+            className="mb-5 rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-950"
+          >
+            {error}
+          </p>
+        )}
+
+        {(phase === "idle" || phase === "connecting") && (
+          <section className="rounded-2xl border border-[var(--border)] bg-[var(--card)] p-6 shadow-sm sm:p-8">
+            <h2 className="text-lg font-semibold tracking-tight text-[var(--ink)]">
+              Practice an unhurried morning check-in
+            </h2>
+            <p className="mt-2 text-sm leading-relaxed text-[var(--muted)]">
+              Margaret is 82, lives in residential care, and is reluctant to shower this
+              morning. Practice consent, dignity, and gentle negotiation. She responds to
+              how you speak to her, not just what you say.
+            </p>
+
+            <fieldset className="mt-6" disabled={phase === "connecting"}>
+              <legend className="mb-2 text-xs font-semibold uppercase tracking-wider text-[var(--muted)]">
+                Margaret&apos;s voice (locked for the session)
+              </legend>
+              <div className="grid gap-3 sm:grid-cols-2">
+                {VOICES.map((option) => {
+                  const selected = voice === option.id;
+                  return (
+                    <label
+                      key={option.id}
+                      className={`flex cursor-pointer items-start gap-3 rounded-xl border p-3.5 transition ${
+                        selected
+                          ? "border-[var(--accent)] bg-[#eef4f1]"
+                          : "border-[var(--border)] bg-white hover:bg-[#faf8f4]"
+                      }`}
+                    >
+                      <input
+                        type="radio"
+                        name="voice"
+                        value={option.id}
+                        checked={selected}
+                        disabled={phase === "connecting"}
+                        onChange={() => setVoice(option.id)}
+                        className="mt-1 h-4 w-4 accent-[var(--accent)]"
+                      />
+                      <span>
+                        <span className="block text-sm font-semibold text-[var(--ink)]">
+                          {option.name}
+                        </span>
+                        <span className="mt-0.5 block text-xs leading-relaxed text-[var(--muted)]">
+                          {option.description}
+                        </span>
+                      </span>
+                    </label>
+                  );
+                })}
+              </div>
+            </fieldset>
+
+            <button
+              type="button"
+              onClick={() => void startSession()}
+              disabled={phase === "connecting"}
+              className="mt-6 w-full rounded-xl bg-[var(--accent)] px-6 py-3.5 text-sm font-semibold text-white transition hover:bg-[var(--accent-hover)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)] disabled:cursor-not-allowed disabled:opacity-60"
+            >
+              {phase === "connecting" ? "Connecting to Margaret..." : "Start session"}
+            </button>
+
+            <p className="mt-3 text-center text-xs leading-relaxed text-[var(--muted)]">
+              Allow microphone access when prompted. Your voice is streamed live to the AI
+              providers only for this practice conversation.
+            </p>
+          </section>
+        )}
+
+        {phase === "active" && connection && (
+          <LiveKitRoom
+            token={connection.token}
+            serverUrl={connection.serverUrl}
+            connect
+            audio
+            video={false}
+            onDisconnected={handleDisconnected}
+            onError={handleRoomError}
+            className="w-full"
+          >
+            <SessionView voice={connection.voice} onFeedback={handleFeedback} />
+          </LiveKitRoom>
+        )}
+      </div>
+    </main>
+  );
+}

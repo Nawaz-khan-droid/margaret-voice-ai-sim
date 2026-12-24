@@ -1,0 +1,40 @@
+@import "tailwindcss";
+
+:root {
+  color-scheme: light;
+  --bg: #f6f3ee;
+  --card: #ffffff;
+  --ink: #24211d;
+  --muted: #6c645a;
+  --accent: #355c54;
+  --accent-hover: #284740;
+  --border: #e5ded3;
+}
+
+body {
+  background: var(--bg);
+  color: var(--ink);
+  font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI",
+    sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* BarVisualizer's base layout (normally provided by @livekit/components-styles). */
+.lk-audio-bar-visualizer {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+}
+
+.lk-audio-bar {
+  display: block;
+  width: 4px;
+  border-radius: 9999px;
+  background-color: #d8cfc2;
+  transition: background-color 150ms ease;
+}
+
+.lk-audio-bar.lk-highlighted {
+  background-color: var(--accent);
+}

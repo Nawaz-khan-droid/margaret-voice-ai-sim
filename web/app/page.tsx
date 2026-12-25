@@ -377,9 +377,9 @@ export default function HomePage() {
               />
               <span>
                 We value your privacy and the privacy of those around you. Your live audio
-                and transcript are temporarily processed only to run this practice session
+                and transcript are processed temporarily only to run this practice session
                 and generate feedback. Please avoid sharing real personal details. By
-                continuing, you consent, and you can stop anytime.
+                continuing, you consent to this processing, and you can stop at any time.
               </span>
             </label>
 

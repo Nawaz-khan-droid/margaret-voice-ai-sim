@@ -42,7 +42,7 @@ export default function AvatarPreviewPage() {
               Optional Hosted Experiment
             </p>
             <h1 className="mt-0.5 text-xl font-semibold tracking-tight text-[var(--text)]">
-              Video Avatar Preview (Anam)
+              Video Avatar Preview (Margaret)
             </h1>
             <p className="mt-1.5 text-sm leading-relaxed text-[var(--text-muted)]">
               Separate from the primary LiveKit cascaded voice pipeline. This hosted Anam

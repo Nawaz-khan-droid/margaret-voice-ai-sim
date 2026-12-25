@@ -152,8 +152,9 @@ export default function DesignNotePage() {
           </li>
           <li>
             <strong className="text-[var(--text)]">STT:</strong> Deepgram Nova-3 (<code>multi</code>,{" "}
-            <code>endpointing_ms=500</code>, keyterm <code>Margaret</code>, <code>$0.0058/min</code> promo /{" "}
-            <code>$0.0092/min</code> list), paired with <code>0.8s–3.5s</code> dynamic turn delay.
+            <code>endpointing_ms=500</code>, keyterm <code>Margaret</code>, <code>$0.0092/min</code>{" "}
+            streaming multilingual PAYG; Growth tier offers <code>$0.0050-$0.0078/min</code>), paired with{" "}
+            <code>0.8s-3.5s</code> dynamic turn delay.
           </li>
           <li>
             <strong className="text-[var(--text)]">LLM:</strong> Gemini 3.5 Flash-Lite (default thinking config ={" "}
@@ -163,82 +164,95 @@ export default function DesignNotePage() {
           </li>
         </ul>
 
-        <SectionHeading>3. Cost per Session &amp; Scaling</SectionHeading>
+        <SectionHeading>3. Cost per Session &amp; Scaling (Verified Official Rates)</SectionHeading>
         <p className="mt-2 text-xs leading-relaxed text-[var(--text-muted)]">
-          Prototype cost is <strong className="text-[var(--text)]">$0</strong> on free/build tiers.
-          Projected PAYG cost for a <strong className="text-[var(--text)]">full 5-minute session</strong>{" "}
-          (~10 turns, ~12k in / ~1.5k out tokens, ~2,200 spoken chars):
+          Prototype cost is <strong className="text-[var(--text)]">$0</strong> on free/build tiers
+          (LiveKit Build: 1,000 agent mins / 5 concurrent). PAYG calculation for a{" "}
+          <strong className="text-[var(--text)]">full 5-minute session</strong> (10 turns, 12,000 input /
+          1,500 output tokens, 2,200 spoken chars) using published unit rates:
         </p>
         <TableWrap>
           <thead className="bg-[var(--surface-subtle)] text-[var(--text)]">
             <tr>
               <th className="px-3 py-2 font-semibold">Component</th>
-              <th className="px-3 py-2 font-semibold">Basis</th>
-              <th className="px-3 py-2 text-right font-semibold">Est. USD</th>
+              <th className="px-3 py-2 font-semibold">Official Unit Rate &amp; Calculation</th>
+              <th className="px-3 py-2 text-right font-semibold">Exact USD</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-[var(--border)] text-[var(--text-muted)] tabular-nums">
             <tr>
               <td className="px-3 py-2 text-[var(--text)]">LiveKit Agent Runtime</td>
-              <td className="px-3 py-2">5 min × $0.01/min (illustrative)</td>
-              <td className="px-3 py-2 text-right">$0.050</td>
+              <td className="px-3 py-2">5 min × $0.01/min (Ship/Scale overage rate)</td>
+              <td className="px-3 py-2 text-right">$0.0500</td>
             </tr>
             <tr>
               <td className="px-3 py-2 text-[var(--text)]">Deepgram Nova-3 STT</td>
-              <td className="px-3 py-2">5 min × $0.0058–$0.0092/min</td>
-              <td className="px-3 py-2 text-right">$0.029 – $0.046</td>
+              <td className="px-3 py-2">5 min × $0.0092/min (multilingual PAYG)</td>
+              <td className="px-3 py-2 text-right">$0.0460</td>
             </tr>
             <tr>
               <td className="px-3 py-2 text-[var(--text)]">Gemini 3.5 Flash-Lite</td>
-              <td className="px-3 py-2">12k in / 1.5k out</td>
-              <td className="px-3 py-2 text-right">$0.007</td>
+              <td className="px-3 py-2">12k × $0.30/1M + 1.5k × $2.50/1M</td>
+              <td className="px-3 py-2 text-right">$0.0074</td>
             </tr>
             <tr>
-              <td className="px-3 py-2 text-[var(--text)]">TTS (2,200 chars)</td>
-              <td className="px-3 py-2">Cartesia $0.05/1k (ElevenLabs $0.04/1k)</td>
-              <td className="px-3 py-2 text-right">$0.110 ($0.088)</td>
+              <td className="px-3 py-2 text-[var(--text)]">Cartesia Sonic-3 TTS</td>
+              <td className="px-3 py-2">2,200 chars × $0.05/1k ($5 Pro / 100k credits)</td>
+              <td className="px-3 py-2 text-right">$0.1100</td>
+            </tr>
+            <tr>
+              <td className="px-3 py-2 text-[var(--text)]">Alt: ElevenLabs Flash v2.5</td>
+              <td className="px-3 py-2">2,200 chars × $0.04/1k</td>
+              <td className="px-3 py-2 text-right">$0.0880</td>
             </tr>
             <tr className="bg-[var(--surface-subtle)] font-semibold text-[var(--text)]">
               <td className="px-3 py-2">Total (5-min max)</td>
-              <td className="px-3 py-2 font-normal text-[var(--text-muted)]">Typical 3–4 min call: ~$0.12–$0.15</td>
-              <td className="px-3 py-2 text-right">~$0.17 – $0.21</td>
+              <td className="px-3 py-2 font-normal text-[var(--text-muted)]">
+                3-min call (60% usage): $0.1280 Cartesia / $0.1148 ElevenLabs
+              </td>
+              <td className="px-3 py-2 text-right">$0.2134 / $0.1914</td>
             </tr>
           </tbody>
         </TableWrap>
 
+        <p className="mt-3 text-[11px] leading-relaxed text-[var(--text-muted)]">
+          The in-app cost pill uses the exact same official unit rates in{" "}
+          <code>agent/config.py</code> (including Deepgram Nova-3 PAYG <code>$0.0092/min</code>).
+        </p>
+
         <TableWrap>
           <thead className="bg-[var(--surface-subtle)] text-[var(--text)]">
             <tr>
-              <th className="px-3 py-2 font-semibold">Cohort Scaling (4,000 min/mo, 25 concurrent)</th>
+              <th className="px-3 py-2 font-semibold">Cohort (4,000 min/mo, 25 concurrent)</th>
               <th className="px-3 py-2 font-semibold">Prototype</th>
-              <th className="px-3 py-2 font-semibold">Est. Cohort</th>
-              <th className="px-3 py-2 font-semibold">Trade-Off</th>
+              <th className="px-3 py-2 font-semibold">Exact Monthly Total</th>
+              <th className="px-3 py-2 font-semibold">Constraint / Trade-Off</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-[var(--border)] text-[var(--text-muted)]">
+          <tbody className="divide-y divide-[var(--border)] text-[var(--text-muted)] tabular-nums">
             <tr>
               <td className="px-3 py-2 font-medium text-[var(--text)]">LiveKit Cloud (Current)</td>
-              <td className="px-3 py-2">$0/mo</td>
-              <td className="px-3 py-2">~$594–$627/mo</td>
-              <td className="px-3 py-2">20-concurrent cliff forces Scale tier</td>
+              <td className="px-3 py-2">Build $0/mo</td>
+              <td className="px-3 py-2">$630.68 Cartesia / $613.08 ElevenLabs</td>
+              <td className="px-3 py-2 font-sans">Ship ($50) caps at 20 conc.; forces Scale ($500 base + AI)</td>
             </tr>
             <tr>
               <td className="px-3 py-2 font-medium text-[var(--text)]">Pipecat Cloud + Daily</td>
               <td className="px-3 py-2">PAYG</td>
-              <td className="px-3 py-2">~$146–$237/mo</td>
-              <td className="px-3 py-2">Best economics at cohort scale</td>
+              <td className="px-3 py-2">$170.68 Cartesia / $153.08 ElevenLabs</td>
+              <td className="px-3 py-2 font-sans">$40 agent-1x + $0 WebRTC voice + AI stack</td>
             </tr>
             <tr>
               <td className="px-3 py-2 font-medium text-[var(--text)]">ElevenAgents Scale</td>
               <td className="px-3 py-2">Free trial</td>
-              <td className="px-3 py-2">~$335/mo</td>
-              <td className="px-3 py-2">Bundled, higher lock-in</td>
+              <td className="px-3 py-2">$325.84 ($299 + 262×$0.08 + $5.88 LLM)</td>
+              <td className="px-3 py-2 font-sans">30 concurrent; monthly billing; higher lock-in</td>
             </tr>
             <tr>
               <td className="px-3 py-2 font-medium text-[var(--text)]">Anam Avatar (Optional)</td>
-              <td className="px-3 py-2">Hosted embed</td>
-              <td className="px-3 py-2">Higher video $/min</td>
-              <td className="px-3 py-2">Non-verbal cues; isolated on /avatar-preview</td>
+              <td className="px-3 py-2">Free (30 min)</td>
+              <td className="px-3 py-2">$539.00 Growth ($299 + 2k×$0.12)</td>
+              <td className="px-3 py-2 font-sans">Max 5 conc. (Pro $999: 10 conc.; 25 needs Enterprise)</td>
             </tr>
           </tbody>
         </TableWrap>

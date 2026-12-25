@@ -62,8 +62,8 @@ ELEVENLABS_SPEED = 0.80
 ELEVENLABS_STABILITY = 0.70
 
 # Verified standard API pricing (USD) used for session logs and the collapsible UI estimate pill.
-# Deepgram Nova-3 streaming multilingual PAYG ($0.0058/min; list $0.0092/min).
-DEEPGRAM_STT_USD_PER_MIN = 0.0058
+# Deepgram Nova-3 streaming multilingual PAYG rate ($0.0092/min; Growth tier $0.0050–$0.0078/min).
+DEEPGRAM_STT_USD_PER_MIN = 0.0092
 # Google AI Studio Gemini 3.5 Flash-Lite paid tier (output includes thinking tokens).
 GEMINI_INPUT_USD_PER_1M_TOKENS = 0.30
 GEMINI_OUTPUT_USD_PER_1M_TOKENS = 2.50

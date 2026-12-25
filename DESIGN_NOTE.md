@@ -35,32 +35,35 @@ Margaret is a live voice prototype where a student or visitor speaks with an 82-
   - **Alternative — ElevenLabs Flash v2.5 (`Eleanor`, `speed=0.80`, `pcm_24000`, `$0.04/1k chars`):** Selectable in the UI before joining. Uncompressed `pcm_24000` avoids the plugin's lossy default MP3 + resampling overhead.
   - **Automatic fallback — ElevenLabs Flash v2.5 (`Lily`, premade free-tier `pFZP5JQG7iQjIQuC4Bku`, `pcm_24000`, `sticky=True`):** Used if Cartesia errors (e.g., HTTP `402` exhausted credits). Premade voices work reliably on the Free API tier where Voice Library voices fail.
   - **Rejected:** Deepgram Aura-2 (lacked an authentic older-adult voice) and local Kokoro/Piper (higher worker RAM overhead and weaker streaming latency).
-- **STT — Deepgram Nova-3 (`language="multi"`, `endpointing_ms=500`, `keyterm=["Margaret"]`, `$0.0058/min` promo / `$0.0092/min` list):** Reliable streaming accuracy with domain name boosting; paired with `0.8s–3.5s` dynamic turn endpointing so Margaret waits through natural pauses.
+- **STT — Deepgram Nova-3 (`language="multi"`, `endpointing_ms=500`, `keyterm=["Margaret"]`, `$0.0092/min` PAYG):** Reliable streaming accuracy with domain name boosting; paired with `0.8s–3.5s` dynamic turn endpointing so Margaret waits through natural pauses. *(Deepgram Growth tier offers `$0.0050–$0.0078/min` at higher volume; `agent/config.py` matches the official `$0.0092/min` PAYG rate.)*
 - **LLM — Gemini 3.5 Flash-Lite (`$0.30/1M` in, `$2.50/1M` out) → GroqCloud (`openai/gpt-oss-120b`, `$0.33/1M` in, `$0.71/1M` out):** Gemini runs with its **default thinking config (`0` thinking tokens)** to avoid extra TTFT latency spikes, capped at `250` output tokens (`420` for feedback). GroqCloud (`reasoning_effort="low"`) provides automatic failover via LiveKit's `FallbackAdapter`.
 
 ---
 
-## 3. Cost per Session & Scaling Estimates
+## 3. Cost per Session & Scaling (Verified Official Rates)
 
-- **Prototype cost:** **`$0`** using free/build tiers (LiveKit Build, Deepgram credit, Google AI Studio Free, Cartesia/ElevenLabs Free, Vercel Hobby, Upstash Redis Free).
-- **Projected PAYG cost — full 5-minute session** *(assumes ~10 turns, ~12k input / ~1.5k output tokens, ~2,200 spoken chars)*:
+- **Prototype cost:** **`$0`** using free/build tiers (LiveKit Build: 1,000 agent mins / 5 concurrent, Deepgram signup credit, Google AI Studio Free, Cartesia/ElevenLabs Free, Vercel Hobby, Upstash Redis Free).
+- **PAYG cost — full 5-minute session** *(10 turns, 12,000 input / 1,500 output tokens, 2,200 spoken chars; calculated from official published unit rates)*:
 
-| Component | Calculation | Est. Cost (USD) |
+| Component | Official Unit Rate & Calculation | Exact Cost (USD) |
 |---|---|---|
-| LiveKit Agent Runtime | 5 min × `$0.01/min` *(illustrative)* | `$0.050` |
-| Deepgram Nova-3 STT | 5 min × `$0.0058–$0.0092/min` | `$0.029 – $0.046` |
-| Gemini 3.5 Flash-Lite | 12k in / 1.5k out (`config.py` rates) | `$0.007` |
-| TTS (2,200 chars) | Cartesia `$0.05/1k` (ElevenLabs `$0.04/1k`) | `$0.110` (`$0.088`) |
-| **Total (5-min max)** | **Typical 3–4 min call: `~$0.12–$0.15`** | **`~$0.17 – $0.21`** |
+| LiveKit Agent Runtime | 5 min × `$0.01/min` *(Ship/Scale overage rate)* | `$0.0500` |
+| Deepgram Nova-3 STT | 5 min × `$0.0092/min` *(streaming multilingual PAYG)* | `$0.0460` |
+| Gemini 3.5 Flash-Lite | 12k × `$0.30/1M` + 1.5k × `$2.50/1M` | `$0.0074` |
+| Cartesia Sonic-3 TTS | 2,200 chars × `$0.05/1k` *(`$5/mo` Pro / 100k credits)* | `$0.1100` |
+| *(Alt: ElevenLabs Flash v2.5)* | *(2,200 chars × `$0.04/1k`)* | *(`$0.0880`)* |
+| **Total (5-min max)** | **3-min call (60% usage): `$0.1280` Cartesia / `$0.1148` ElevenLabs** | **`$0.2134` Cartesia / `$0.1914` ElevenLabs** |
 
-### Cohort Scaling Snapshot *(illustrative benchmark: 4,000 mins/mo, 25 concurrent rooms)*
+### Cohort Scaling (4,000 mins/mo = 800 × 5-min sessions, 25 concurrent)
 
-| Infrastructure | Prototype Tier | Est. 25-Concurrent Cohort | Key Trade-Off |
+AI stack for 800 sessions: Deepgram STT (`$36.80`) + Gemini LLM (`$5.88`) + TTS (`$88.00` Cartesia / `$70.40` ElevenLabs) = **`$130.68/mo`** (Cartesia) or **`$113.08/mo`** (ElevenLabs).
+
+| Infrastructure | Prototype Tier | Exact Monthly Total (4,000 min) | Key Constraint / Trade-Off |
 |---|---|---|---|
-| **LiveKit Cloud (Current)** | `$0/mo` (1k mins, 5 concurrent) | `~$594–$627/mo` | Ship caps at 20 concurrent, forcing Scale tier |
-| **Pipecat Cloud + Daily** | PAYG | `~$146–$237/mo` | No 20-concurrent cliff; strong cohort economics |
-| **ElevenAgents Scale** | Free trial | `~$335/mo` | Managed convenience, higher lock-in |
-| **Hosted Video Avatar (Anam)** | Separate hosted embed (`/avatar-preview`) | Higher per-minute video cost | Adds non-verbal cues; kept isolated from core voice app |
+| **LiveKit Cloud (Current)** | Build `$0/mo` (1k min, 5 conc.) | **`$630.68`** Cartesia / **`$613.08`** ElevenLabs *(Scale `$500` + AI)* | Ship (`$50/mo`) caps at 20 concurrent, forcing Scale (`$500/mo`, 50k min, 600 conc.) |
+| **Pipecat Cloud + Daily** | PAYG | **`$170.68`** Cartesia / **`$153.08`** ElevenLabs *(`$40` `agent-1x` + `$0` WebRTC + AI)* | `$0.01/min` active compute, free 1:1 WebRTC voice, no 20-concurrent cliff |
+| **ElevenAgents Scale** | Free trial | **`$325.84`** *(`$299` for 3,738 min + 262 × `$0.08` + `$5.88` LLM)* | 30 concurrent included; billed monthly (`$249.17/mo` annual); higher vendor lock-in |
+| **Anam Video Avatar (Optional)** | Free `$0/mo` (30 min, 1 conc.) | **`$539.00`** on Growth *(`$299` for 2k min + 2k × `$0.12`)* — **5 conc. max** | Pro is `$999/mo` (8k min, 10 conc.); 25 concurrent requires Enterprise custom pricing |
 
 ---
 

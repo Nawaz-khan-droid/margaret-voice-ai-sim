@@ -22,6 +22,7 @@ from livekit import api, rtc
 AGENT_DIR = Path(__file__).resolve().parent.parent
 TIMEOUT_SECONDS = 30.0
 TRANSCRIPT_TOPIC = "margaret.transcript"
+AGENT_NAME = "margaret"
 
 
 def read_config() -> dict[str, str]:
@@ -48,6 +49,11 @@ async def run_smoke_test() -> int:
         .with_identity(f"smoke-student-{uuid.uuid4().hex[:6]}")
         .with_name("Smoke Test")
         .with_metadata(json.dumps({"voice": "cartesia"}))
+        .with_room_config(
+            api.RoomConfiguration(
+                agents=[api.RoomAgentDispatch(agent_name=AGENT_NAME)]
+            )
+        )
         .with_grants(
             api.VideoGrants(
                 room_join=True,

@@ -59,7 +59,7 @@ ELEVENLABS_FALLBACK_VOICE_ID = "pFZP5JQG7iQjIQuC4Bku"
 ELEVENLABS_SPEED = 0.80
 ELEVENLABS_STABILITY = 0.70
 
-# Verified standard API pricing (USD) used for backend cost estimates.
+# Verified standard API pricing (USD) used for session logs and the collapsible UI estimate pill.
 # Deepgram Nova-3 streaming multilingual PAYG ($0.0058/min; list $0.0092/min).
 DEEPGRAM_STT_USD_PER_MIN = 0.0058
 # Google AI Studio Gemini 3.5 Flash-Lite paid tier (output includes thinking tokens).

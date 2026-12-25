@@ -27,7 +27,7 @@ class TranscriptEvent(TypedDict):
 
 
 class MetricsEvent(TypedDict):
-    """Compact session cost and last-turn latency snapshot sent on margaret.metrics."""
+    """Compact session cost, remaining cap time, and last-turn latency snapshot."""
 
     type: Literal["metrics"]
     llmProvider: str
@@ -41,6 +41,8 @@ class MetricsEvent(TypedDict):
     costSttUsd: float
     costLlmUsd: float
     costTtsUsd: float
+    remainingSeconds: int
+    maxSessionSeconds: int
 
 
 class SupportEvent(TypedDict):

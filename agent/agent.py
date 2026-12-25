@@ -403,6 +403,7 @@ async def entrypoint(ctx: JobContext) -> None:
     agent = MargaretAgent(room=ctx.room, memory=memory)
     transcript_lines: list[str] = []
 
+    # Separate instance because JSON feedback needs a higher token cap than live voice turns.
     llm_node = build_llm(settings, max_tokens=LLM_MAX_OUTPUT_TOKENS)
     feedback_llm = build_llm(settings, max_tokens=FEEDBACK_MAX_OUTPUT_TOKENS)
     tts_adapter = build_tts_chain(voice, settings)
@@ -466,6 +467,7 @@ async def entrypoint(ctx: JobContext) -> None:
         ),
     )
 
+    # Hold strong references to background tasks so asyncio cannot GC them mid-flight.
     pending: set[asyncio.Task[None]] = set()
     started_mono = time.monotonic()
     last_activity_mono = started_mono
@@ -540,8 +542,8 @@ async def entrypoint(ctx: JobContext) -> None:
             session.interrupt()
         except Exception:
             pass
+        # Preserve whether real distress triggered before temporarily locking role-play during wrap-up.
         was_support_triggered = memory.support_mode_active
-        # Pause further role-play while summarizing the conversation.
         memory.support_mode_active = True
         feedback = await generate_session_feedback(
             feedback_llm,
@@ -577,6 +579,7 @@ async def entrypoint(ctx: JobContext) -> None:
     def _on_user_transcribed(ev: Any) -> None:
         nonlocal last_activity_mono
         transcript = str(getattr(ev, "transcript", "") or "").strip()
+        # Require finalized text so spurious interim noise partials cannot defeat the 60s idle cap.
         is_final = bool(getattr(ev, "is_final", False))
         if transcript and is_final:
             last_activity_mono = time.monotonic()
@@ -620,6 +623,7 @@ async def entrypoint(ctx: JobContext) -> None:
         item = getattr(ev, "item", None)
         role = str(getattr(item, "role", ""))
         raw_text = str(getattr(item, "text_content", "") or "")
+        # Runs after TTS synthesis, so this scrubs the transcript/feedback history (not already-spoken audio).
         if role == "assistant" and contains_prompt_leak(raw_text):
             logger.warning("[SAFETY] blocked potential prompt leak in assistant transcript")
             raw_text = "Oh, I'm not sure what you mean by that. Shall we just take things slowly?"
@@ -638,6 +642,7 @@ async def entrypoint(ctx: JobContext) -> None:
         task.add_done_callback(pending.discard)
 
         if role == "assistant":
+            # Counts the opening greeting as turn 1 (max 25 assistant messages = greeting + 24 replies).
             tracker.turns += 1
             raw_metrics = getattr(item, "metrics", None)
             m: dict[str, Any] = raw_metrics if isinstance(raw_metrics, dict) else {}
@@ -653,6 +658,10 @@ async def entrypoint(ctx: JobContext) -> None:
                 _ms(m.get("e2e_latency")),
                 breakdown["total"],
             )
+            remaining_s = max(
+                0,
+                int(round(MAX_SESSION_SECONDS - (time.monotonic() - started_mono))),
+            )
             metrics_event: MetricsEvent = {
                 "type": "metrics",
                 "llmProvider": active_llm,
@@ -666,6 +675,8 @@ async def entrypoint(ctx: JobContext) -> None:
                 "costSttUsd": breakdown["stt"],
                 "costLlmUsd": breakdown["gemini"] + breakdown["groq"],
                 "costTtsUsd": breakdown["cartesia"] + breakdown["elevenlabs"],
+                "remainingSeconds": remaining_s,
+                "maxSessionSeconds": MAX_SESSION_SECONDS,
             }
             metrics_task = asyncio.create_task(publish_metrics(ctx.room, metrics_event))
             pending.add(metrics_task)

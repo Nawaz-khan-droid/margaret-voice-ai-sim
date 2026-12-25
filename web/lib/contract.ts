@@ -53,6 +53,8 @@ export interface MetricsEvent {
   costSttUsd: number;
   costLlmUsd: number;
   costTtsUsd: number;
+  remainingSeconds: number | null;
+  maxSessionSeconds: number | null;
 }
 
 export interface SupportEvent {
@@ -69,7 +71,7 @@ export interface FeedbackEvent {
   nextStep: string;
 }
 
-function asNullableMs(value: unknown): number | null {
+function asNullableNonNegInt(value: unknown): number | null {
   return typeof value === "number" && Number.isFinite(value) && value >= 0
     ? Math.round(value)
     : null;
@@ -140,13 +142,15 @@ export function parseMetricsEvent(payload: Uint8Array): MetricsEvent | null {
     ttsProvider: event.ttsProvider,
     ttsFailover: event.ttsFailover,
     turn: Math.round(event.turn),
-    ttftMs: asNullableMs(event.ttftMs),
-    ttfbMs: asNullableMs(event.ttfbMs),
-    e2eMs: asNullableMs(event.e2eMs),
+    ttftMs: asNullableNonNegInt(event.ttftMs),
+    ttfbMs: asNullableNonNegInt(event.ttfbMs),
+    e2eMs: asNullableNonNegInt(event.e2eMs),
     costUsd,
     costSttUsd,
     costLlmUsd,
     costTtsUsd,
+    remainingSeconds: asNullableNonNegInt(event.remainingSeconds),
+    maxSessionSeconds: asNullableNonNegInt(event.maxSessionSeconds),
   };
 }
 

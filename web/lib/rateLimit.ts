@@ -20,6 +20,7 @@ const DEFAULT_WINDOW_SECONDS = Math.floor(DEFAULT_WINDOW_MS / 1000);
 const DEFAULT_MAX_REQUESTS = 4;
 const MAX_TRACKED_IPS = 2000;
 const UPSTASH_TIMEOUT_MS = 2500;
+// Single Redis Lua eval keeps INCR + conditional EXPIRE atomic so a crash cannot leave TTL = -1.
 const UPSTASH_ATOMIC_INCR_LUA =
   "local c = redis.call('INCR', KEYS[1]); " +
   "if c == 1 or redis.call('TTL', KEYS[1]) < 0 then " +
@@ -82,6 +83,7 @@ function normalizeIp(candidate: string | null | undefined): string | null {
   return isIP(trimmed) !== 0 ? trimmed : null;
 }
 
+// Prefer platform-overwritten headers and validate IP syntax so callers cannot inject arbitrary Redis keys.
 export function extractClientIp(headers: Headers): string {
   const vercelForwarded = headers.get("x-vercel-forwarded-for");
   if (vercelForwarded) {

@@ -78,9 +78,45 @@ function FeedbackCard({
   );
 }
 
+// Soft, zero-dependency start-listening chime (C5 -> E5) played via Web Audio API;
+// closes the AudioContext after playback so no audio handle leaks.
+function playStartListeningChime(): void {
+  try {
+    const AudioCtx = window.AudioContext;
+    if (!AudioCtx) {
+      return;
+    }
+    const ctx = new AudioCtx();
+    const now = ctx.currentTime;
+    const notes = [
+      { freq: 523.25, start: 0, duration: 0.14 },
+      { freq: 659.25, start: 0.08, duration: 0.18 },
+    ];
+    for (const note of notes) {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = "sine";
+      osc.frequency.setValueAtTime(note.freq, now + note.start);
+      gain.gain.setValueAtTime(0.0001, now + note.start);
+      gain.gain.exponentialRampToValueAtTime(0.05, now + note.start + 0.02);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + note.start + note.duration);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(now + note.start);
+      osc.stop(now + note.start + note.duration + 0.02);
+    }
+    setTimeout(() => {
+      void ctx.close().catch(() => {});
+    }, 450);
+  } catch {
+    // Audio feedback is purely decorative and must never block joining a session.
+  }
+}
+
 export default function HomePage() {
   const [phase, setPhase] = useState<Phase>("idle");
   const [voice, setVoice] = useState<VoiceProvider>("cartesia");
+  const [consented, setConsented] = useState(false);
   const [connection, setConnection] = useState<ActiveConnection | null>(null);
   const [feedback, setFeedback] = useState<FeedbackEvent | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -88,6 +124,9 @@ export default function HomePage() {
 
   // Check microphone permission first so denied/missing mics never consume a rate-limit slot.
   const startSession = useCallback(async () => {
+    if (!consented) {
+      return;
+    }
     setError(null);
     setNotice(null);
     setFeedback(null);
@@ -140,6 +179,7 @@ export default function HomePage() {
         serverUrl: data.serverUrl,
         voice: isVoiceProvider(data.voice) ? data.voice : voice,
       });
+      playStartListeningChime();
       setPhase("active");
     } catch (err) {
       setError(
@@ -149,7 +189,7 @@ export default function HomePage() {
       );
       setPhase("idle");
     }
-  }, [voice]);
+  }, [consented, voice]);
 
   // Returning to idle unmounts LiveKitRoom and releases the microphone.
   const handleDisconnected = useCallback(() => {
@@ -258,19 +298,30 @@ export default function HomePage() {
               </div>
             </fieldset>
 
+            <label className="mt-5 flex cursor-pointer items-start gap-2.5 rounded-xl border border-[var(--border)] bg-[#faf8f4] px-3.5 py-3 text-xs leading-relaxed text-[var(--muted)]">
+              <input
+                type="checkbox"
+                checked={consented}
+                disabled={phase === "connecting"}
+                onChange={(e) => setConsented(e.target.checked)}
+                className="mt-0.5 h-4 w-4 shrink-0 accent-[var(--accent)]"
+              />
+              <span>
+                We value your privacy and the privacy of those around you. Your live audio
+                and transcript are temporarily processed only to run this practice session
+                and generate feedback—please avoid sharing real personal details. By
+                continuing, you consent, and you can stop anytime.
+              </span>
+            </label>
+
             <button
               type="button"
               onClick={() => void startSession()}
-              disabled={phase === "connecting"}
-              className="mt-6 w-full rounded-xl bg-[var(--accent)] px-6 py-3.5 text-sm font-semibold text-white transition hover:bg-[var(--accent-hover)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)] disabled:cursor-not-allowed disabled:opacity-60"
+              disabled={phase === "connecting" || !consented}
+              className="mt-4 w-full rounded-xl bg-[var(--accent)] px-6 py-3.5 text-sm font-semibold text-white transition hover:bg-[var(--accent-hover)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)] disabled:cursor-not-allowed disabled:opacity-60"
             >
               {phase === "connecting" ? "Connecting to Margaret..." : "Start session"}
             </button>
-
-            <p className="mt-3 text-center text-xs leading-relaxed text-[var(--muted)]">
-              Allow microphone access when prompted. Your voice is streamed live to the AI
-              providers only for this practice conversation.
-            </p>
           </section>
         )}
 

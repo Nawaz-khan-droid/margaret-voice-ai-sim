@@ -113,6 +113,7 @@ class SessionMemory:
         self.last_wpm = None
         self.injection_attempts = 0
         self.rapport_stage = "guarded"
+        # Intentionally leave support_mode_active sticky so no late turn resumes role-play during teardown.
 
 
 def update_session_memory(

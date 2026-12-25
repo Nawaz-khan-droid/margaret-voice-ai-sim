@@ -39,6 +39,8 @@ import {
 } from "@/lib/contract";
 
 const MAX_MESSAGES = 100;
+const DEFAULT_SESSION_SECONDS = 300;
+const LOW_TIME_WARNING_SECONDS = 30;
 const FEEDBACK_TIMEOUT_MS = 12_000;
 const FEEDBACK_DISCONNECT_FALLBACK_MS = 1_500;
 
@@ -113,6 +115,54 @@ function formatMs(ms: number | null): string {
 
 function formatUsd(amount: number): string {
   return `$${amount.toFixed(amount < 0.01 ? 4 : 3)}`;
+}
+
+function formatCountdown(seconds: number): string {
+  const clamped = Math.max(0, Math.floor(seconds));
+  const mins = Math.floor(clamped / 60);
+  const secs = clamped % 60;
+  return `${mins}:${secs.toString().padStart(2, "0")}`;
+}
+
+// Purely visual 5:00 countdown anchored to the worker's remainingSeconds on each
+// margaret.metrics update; the worker remains the sole source of truth for shutdown.
+function useSyncedSessionCountdown(
+  metrics: MetricsEvent | null,
+  active: boolean,
+  frozen: boolean
+): number | null {
+  const [deadlineMs, setDeadlineMs] = useState<number | null>(null);
+  const [remainingSeconds, setRemainingSeconds] = useState<number | null>(null);
+
+  useEffect(() => {
+    if (metrics?.remainingSeconds !== null && metrics?.remainingSeconds !== undefined) {
+      const nextDeadline = Date.now() + metrics.remainingSeconds * 1000;
+      setDeadlineMs(nextDeadline);
+      setRemainingSeconds(Math.max(0, Math.round(metrics.remainingSeconds)));
+    }
+  }, [metrics?.turn, metrics?.remainingSeconds]);
+
+  useEffect(() => {
+    if (active && deadlineMs === null) {
+      const initialSeconds = metrics?.maxSessionSeconds ?? DEFAULT_SESSION_SECONDS;
+      setDeadlineMs(Date.now() + initialSeconds * 1000);
+      setRemainingSeconds(initialSeconds);
+    }
+  }, [active, deadlineMs, metrics?.maxSessionSeconds]);
+
+  useEffect(() => {
+    if (deadlineMs === null || frozen) {
+      return;
+    }
+    const tick = () => {
+      setRemainingSeconds(Math.max(0, Math.ceil((deadlineMs - Date.now()) / 1000)));
+    };
+    tick();
+    const id = setInterval(tick, 1000);
+    return () => clearInterval(id);
+  }, [deadlineMs, frozen]);
+
+  return remainingSeconds;
 }
 
 function SessionMetricsPill({ metrics }: { metrics: MetricsEvent }) {
@@ -238,6 +288,7 @@ export function SessionView({
   const [endingForFeedback, setEndingForFeedback] = useState(false);
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const endTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // Ref keeps handleFeedbackMessage reading latest state without re-subscribing useDataChannel.
   const endingForFeedbackRef = useRef(false);
 
   useEffect(() => {
@@ -272,6 +323,11 @@ export function SessionView({
     state === "listening" || state === "thinking" || state === "speaking" || state === "idle";
   const agentLeftAfterReady =
     wasAgentReady && !agent && roomState === ConnectionState.Connected;
+  const remainingSeconds = useSyncedSessionCountdown(
+    metrics,
+    agentReady,
+    agentLeftAfterReady || endingForFeedback || roomState === ConnectionState.Disconnected
+  );
 
   useEffect(() => {
     if (agentReady) {
@@ -374,10 +430,25 @@ export function SessionView({
       <div className="grid gap-6 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)]">
         <section className="flex flex-col rounded-2xl border border-[var(--border)] bg-[var(--card)] p-6 shadow-sm">
           <div className="flex items-center justify-between gap-3">
-            <span className="inline-flex items-center gap-2 text-xs font-medium text-[var(--muted)]">
-              <span className={`h-2 w-2 rounded-full ${dotClass}`} aria-hidden="true" />
-              {connectionLabel}
-            </span>
+            <div className="flex items-center gap-2.5">
+              <span className="inline-flex items-center gap-2 text-xs font-medium text-[var(--muted)]">
+                <span className={`h-2 w-2 rounded-full ${dotClass}`} aria-hidden="true" />
+                {connectionLabel}
+              </span>
+              {remainingSeconds !== null && (
+                <span
+                  aria-label="Time remaining in session"
+                  title="Visual countdown synced to the worker's 5-minute session cap"
+                  className={`rounded-full border px-2 py-0.5 text-[11px] font-medium tabular-nums ${
+                    remainingSeconds <= LOW_TIME_WARNING_SECONDS
+                      ? "border-amber-300 bg-amber-50 text-amber-950"
+                      : "border-[var(--border)] bg-white text-[var(--muted)]"
+                  }`}
+                >
+                  {formatCountdown(remainingSeconds)}
+                </span>
+              )}
+            </div>
             <div className="flex items-center gap-2.5">
               <span className="text-xs text-[var(--muted)]">Voice: {voiceName}</span>
               {metrics && <SessionMetricsPill metrics={metrics} />}

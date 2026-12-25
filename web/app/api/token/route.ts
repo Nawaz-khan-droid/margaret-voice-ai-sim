@@ -7,6 +7,7 @@ import { checkTokenRateLimit, extractClientIp, isBypassedIp } from "@/lib/rateLi
 const TOKEN_TTL = "5m";
 const MAX_BODY_BYTES = 1024;
 
+// Block cross-site browser requests while allowing non-browser clients without Origin/Sec-Fetch-Site.
 function isAllowedOrigin(req: NextRequest): boolean {
   const fetchSite = req.headers.get("sec-fetch-site");
   if (fetchSite && fetchSite !== "same-origin" && fetchSite !== "none") {

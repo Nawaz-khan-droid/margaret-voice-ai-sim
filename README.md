@@ -180,8 +180,7 @@ pnpm --dir web build
    - `NEXT_PUBLIC_LIVEKIT_URL` — your LiveKit Cloud WebSocket URL (`wss://<project-subdomain>.livekit.cloud`)
    - `LIVEKIT_API_KEY`
    - `LIVEKIT_API_SECRET`
-   - `UPSTASH_REDIS_REST_URL` *(auto-injected when linking Upstash Redis via Vercel Marketplace)*
-   - `UPSTASH_REDIS_REST_TOKEN` *(auto-injected via Vercel Marketplace)*
+   - `KV_REST_API_URL` & `KV_REST_API_TOKEN` *(auto-injected when linking Upstash Redis via Vercel Marketplace; `UPSTASH_REDIS_REST_URL` / `UPSTASH_REDIS_REST_TOKEN` are also supported)*
    - `RATE_LIMIT_BYPASS_IPS` *(optional comma-separated allowlist)*
 3. Deploy, then link **Upstash Redis (Free Tier)** from the Vercel project's **Storage** tab and redeploy so the `4 / 24h` quota persists across serverless cold starts.
 

@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { LiveKitRoom } from "@livekit/components-react";
 import { HeartHandshake } from "lucide-react";
 import { SessionView } from "@/components/SessionView";
+import { ThemeToggle } from "@/components/ThemeToggle";
 import {
   VOICES,
   isVoiceProvider,
@@ -58,42 +59,42 @@ function FeedbackCard({
   return (
     <section
       aria-label="Session feedback"
-      className="mb-5 rounded-2xl border border-[var(--border)] bg-white p-5 shadow-sm sm:p-6"
+      className="mb-5 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-5 shadow-sm sm:p-6"
     >
       <div className="mb-3 flex items-center justify-between gap-3">
-        <h2 className="text-sm font-semibold text-[var(--ink)]">Session feedback</h2>
+        <h2 className="text-sm font-semibold text-[var(--text)]">Session feedback</h2>
         <button
           type="button"
           onClick={onDismiss}
-          className="text-xs font-medium text-[var(--muted)] hover:text-[var(--ink)]"
+          className="text-xs font-medium text-[var(--text-muted)] hover:text-[var(--text)]"
         >
           Dismiss
         </button>
       </div>
       <dl className="space-y-3 text-sm leading-relaxed">
         <div>
-          <dt className="text-xs font-semibold uppercase tracking-wider text-[var(--muted)]">
+          <dt className="text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)]">
             Communication
           </dt>
-          <dd className="mt-0.5 text-[var(--ink)]">{feedback.communication}</dd>
+          <dd className="mt-0.5 text-[var(--text)]">{feedback.communication}</dd>
         </div>
         <div>
-          <dt className="text-xs font-semibold uppercase tracking-wider text-[var(--muted)]">
+          <dt className="text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)]">
             Consent
           </dt>
-          <dd className="mt-0.5 text-[var(--ink)]">{feedback.consent}</dd>
+          <dd className="mt-0.5 text-[var(--text)]">{feedback.consent}</dd>
         </div>
         <div>
-          <dt className="text-xs font-semibold uppercase tracking-wider text-[var(--muted)]">
+          <dt className="text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)]">
             Dignity
           </dt>
-          <dd className="mt-0.5 text-[var(--ink)]">{feedback.dignity}</dd>
+          <dd className="mt-0.5 text-[var(--text)]">{feedback.dignity}</dd>
         </div>
         <div className="border-t border-[var(--border)] pt-3">
           <dt className="text-xs font-semibold uppercase tracking-wider text-[var(--accent)]">
             Next time
           </dt>
-          <dd className="mt-0.5 text-[var(--ink)]">{feedback.nextStep}</dd>
+          <dd className="mt-0.5 text-[var(--text)]">{feedback.nextStep}</dd>
         </div>
       </dl>
     </section>
@@ -261,18 +262,21 @@ export default function HomePage() {
       <div
         className={`mx-auto w-full ${phase === "active" ? "max-w-5xl" : "max-w-xl"}`}
       >
-        <header className="mb-6 flex items-start gap-3">
-          <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#e7efe9] text-[var(--accent)]">
-            <HeartHandshake className="h-6 w-6" aria-hidden="true" />
+        <header className="mb-6 flex items-center justify-between gap-3">
+          <div className="flex items-start gap-3">
+            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[var(--accent-badge-bg)] text-[var(--accent)]">
+              <HeartHandshake className="h-6 w-6" aria-hidden="true" />
+            </div>
+            <div>
+              <h1 className="text-xl font-semibold tracking-tight text-[var(--text)]">
+                Margaret
+              </h1>
+              <p className="mt-0.5 text-sm text-[var(--text-muted)]">
+                Aged-care communication practice
+              </p>
+            </div>
           </div>
-          <div>
-            <h1 className="text-xl font-semibold tracking-tight text-[var(--ink)]">
-              Margaret
-            </h1>
-            <p className="mt-0.5 text-sm text-[var(--muted)]">
-              Aged-care communication practice
-            </p>
-          </div>
+          <ThemeToggle />
         </header>
 
         {phase !== "active" && feedback && (
@@ -280,7 +284,7 @@ export default function HomePage() {
         )}
 
         {notice && !error && !feedback && (
-          <p className="mb-5 rounded-xl border border-[var(--border)] bg-white px-4 py-3 text-sm text-[var(--ink)]">
+          <p className="mb-5 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-4 py-3 text-sm text-[var(--text)]">
             {notice}
           </p>
         )}
@@ -288,25 +292,25 @@ export default function HomePage() {
         {error && (
           <p
             role="alert"
-            className="mb-5 rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-950"
+            className="mb-5 rounded-xl border border-[var(--danger-border)] bg-[var(--danger-bg)] px-4 py-3 text-sm text-[var(--danger-text)]"
           >
             {error}
           </p>
         )}
 
         {(phase === "idle" || phase === "connecting") && (
-          <section className="rounded-2xl border border-[var(--border)] bg-[var(--card)] p-6 shadow-sm sm:p-8">
-            <h2 className="text-lg font-semibold tracking-tight text-[var(--ink)]">
+          <section className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-6 shadow-sm sm:p-8">
+            <h2 className="text-lg font-semibold tracking-tight text-[var(--text)]">
               Start a conversation with Margaret
             </h2>
-            <p className="mt-2 text-sm leading-relaxed text-[var(--muted)]">
+            <p className="mt-2 text-sm leading-relaxed text-[var(--text-muted)]">
               Margaret is 82, lives in residential care, and is reluctant to shower this
               morning. Practice consent, dignity, and gentle negotiation. She responds to
               how you speak to her, not just what you say.
             </p>
 
             <fieldset className="mt-6" disabled={phase === "connecting"}>
-              <legend className="mb-2 text-xs font-semibold uppercase tracking-wider text-[var(--muted)]">
+              <legend className="mb-2 text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)]">
                 Margaret&apos;s voice (locked for the session)
               </legend>
               <div className="grid gap-3 sm:grid-cols-2">
@@ -317,8 +321,8 @@ export default function HomePage() {
                       key={option.id}
                       className={`flex cursor-pointer items-start gap-3 rounded-xl border p-3.5 transition ${
                         selected
-                          ? "border-[var(--accent)] bg-[#eef4f1]"
-                          : "border-[var(--border)] bg-white hover:bg-[#faf8f4]"
+                          ? "border-[var(--accent)] bg-[var(--accent-soft)]"
+                          : "border-[var(--border)] bg-[var(--surface)] hover:bg-[var(--surface-subtle)]"
                       }`}
                     >
                       <input
@@ -331,10 +335,10 @@ export default function HomePage() {
                         className="mt-1 h-4 w-4 accent-[var(--accent)]"
                       />
                       <span>
-                        <span className="block text-sm font-semibold text-[var(--ink)]">
+                        <span className="block text-sm font-semibold text-[var(--text)]">
                           {option.name}
                         </span>
-                        <span className="mt-0.5 block text-xs leading-relaxed text-[var(--muted)]">
+                        <span className="mt-0.5 block text-xs leading-relaxed text-[var(--text-muted)]">
                           {option.description}
                         </span>
                       </span>
@@ -344,7 +348,7 @@ export default function HomePage() {
               </div>
             </fieldset>
 
-            <label className="mt-5 flex cursor-pointer items-start gap-2.5 rounded-xl border border-[var(--border)] bg-[#faf8f4] px-3.5 py-3 text-xs leading-relaxed text-[var(--muted)]">
+            <label className="mt-5 flex cursor-pointer items-start gap-2.5 rounded-xl border border-[var(--border)] bg-[var(--surface-subtle)] px-3.5 py-3 text-xs leading-relaxed text-[var(--text-muted)]">
               <input
                 type="checkbox"
                 checked={consented}
@@ -364,7 +368,7 @@ export default function HomePage() {
               type="button"
               onClick={() => void startSession()}
               disabled={phase === "connecting" || !consented}
-              className="mt-4 w-full rounded-xl bg-[var(--accent)] px-6 py-3.5 text-sm font-semibold text-white transition hover:bg-[var(--accent-hover)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)] disabled:cursor-not-allowed disabled:opacity-60"
+              className="mt-4 w-full rounded-xl bg-[var(--accent)] px-6 py-3.5 text-sm font-semibold text-[var(--accent-fg)] transition hover:bg-[var(--accent-hover)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)] disabled:cursor-not-allowed disabled:opacity-60"
             >
               {phase === "connecting" ? "Connecting to Margaret..." : "Start session"}
             </button>
@@ -373,8 +377,8 @@ export default function HomePage() {
               <p
                 className={`mt-3 text-center text-xs tabular-nums ${
                   !quota.bypassed && quota.remaining === 0
-                    ? "font-medium text-amber-900"
-                    : "text-[var(--muted)]"
+                    ? "font-medium text-[var(--warning-text)]"
+                    : "text-[var(--text-muted)]"
                 }`}
               >
                 {quota.bypassed

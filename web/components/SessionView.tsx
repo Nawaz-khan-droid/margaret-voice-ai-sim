@@ -175,10 +175,10 @@ function SessionMetricsPill({ metrics }: { metrics: MetricsEvent }) {
         type="button"
         onClick={() => setOpen((prev) => !prev)}
         aria-expanded={open}
-        className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border)] bg-white px-2.5 py-1 text-[11px] font-medium tabular-nums text-[var(--muted)] transition hover:border-[#cfc6b8] hover:text-[var(--ink)]"
+        className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border)] bg-[var(--surface)] px-2.5 py-1 text-[11px] font-medium tabular-nums text-[var(--text-muted)] transition hover:border-[var(--border-strong)] hover:text-[var(--text)]"
       >
         <span>{pillLatency}</span>
-        <span aria-hidden="true" className="text-[var(--border)]">
+        <span aria-hidden="true" className="text-[var(--border-strong)]">
           /
         </span>
         <span>{formatUsd(metrics.costUsd)}</span>
@@ -192,49 +192,49 @@ function SessionMetricsPill({ metrics }: { metrics: MetricsEvent }) {
         <div
           role="region"
           aria-label="Session latency and cost estimate"
-          className="absolute right-0 top-full z-20 mt-2 w-60 rounded-xl border border-[var(--border)] bg-white p-3.5 text-xs shadow-sm"
+          className="absolute right-0 top-full z-20 mt-2 w-60 rounded-xl border border-[var(--border)] bg-[var(--surface)] p-3.5 text-xs shadow-sm"
         >
           <div className="mb-2 flex items-center justify-between border-b border-[var(--border)] pb-2">
-            <span className="font-semibold text-[var(--ink)]">Session estimate</span>
-            <span className="tabular-nums text-[var(--muted)]">Turn {metrics.turn}</span>
+            <span className="font-semibold text-[var(--text)]">Session estimate</span>
+            <span className="tabular-nums text-[var(--text-muted)]">Turn {metrics.turn}</span>
           </div>
 
           <dl className="space-y-1.5 tabular-nums">
             <div className="flex justify-between gap-2">
-              <dt className="text-[var(--muted)]">LLM TTFT</dt>
-              <dd className="font-medium text-[var(--ink)]">{formatMs(metrics.ttftMs)}</dd>
+              <dt className="text-[var(--text-muted)]">LLM TTFT</dt>
+              <dd className="font-medium text-[var(--text)]">{formatMs(metrics.ttftMs)}</dd>
             </div>
             <div className="flex justify-between gap-2">
-              <dt className="text-[var(--muted)]">TTS TTFB</dt>
-              <dd className="font-medium text-[var(--ink)]">{formatMs(metrics.ttfbMs)}</dd>
+              <dt className="text-[var(--text-muted)]">TTS TTFB</dt>
+              <dd className="font-medium text-[var(--text)]">{formatMs(metrics.ttfbMs)}</dd>
             </div>
             <div className="flex justify-between gap-2">
-              <dt className="text-[var(--muted)]">End-to-end</dt>
-              <dd className="font-medium text-[var(--ink)]">{formatMs(metrics.e2eMs)}</dd>
+              <dt className="text-[var(--text-muted)]">End-to-end</dt>
+              <dd className="font-medium text-[var(--text)]">{formatMs(metrics.e2eMs)}</dd>
             </div>
           </dl>
 
           <dl className="mt-2.5 space-y-1.5 border-t border-[var(--border)] pt-2.5 tabular-nums">
             <div className="flex justify-between gap-2">
-              <dt className="text-[var(--muted)]">STT (Deepgram)</dt>
-              <dd className="text-[var(--ink)]">{formatUsd(metrics.costSttUsd)}</dd>
+              <dt className="text-[var(--text-muted)]">STT (Deepgram)</dt>
+              <dd className="text-[var(--text)]">{formatUsd(metrics.costSttUsd)}</dd>
             </div>
             <div className="flex justify-between gap-2">
-              <dt className="text-[var(--muted)]">LLM ({metrics.llmProvider})</dt>
-              <dd className="text-[var(--ink)]">{formatUsd(metrics.costLlmUsd)}</dd>
+              <dt className="text-[var(--text-muted)]">LLM ({metrics.llmProvider})</dt>
+              <dd className="text-[var(--text)]">{formatUsd(metrics.costLlmUsd)}</dd>
             </div>
             <div className="flex justify-between gap-2">
-              <dt className="text-[var(--muted)]">TTS ({metrics.ttsProvider})</dt>
-              <dd className="text-[var(--ink)]">{formatUsd(metrics.costTtsUsd)}</dd>
+              <dt className="text-[var(--text-muted)]">TTS ({metrics.ttsProvider})</dt>
+              <dd className="text-[var(--text)]">{formatUsd(metrics.costTtsUsd)}</dd>
             </div>
             <div className="flex justify-between gap-2 border-t border-[var(--border)] pt-1.5 font-semibold">
-              <dt className="text-[var(--ink)]">Est. total</dt>
-              <dd className="text-[var(--ink)]">{formatUsd(metrics.costUsd)}</dd>
+              <dt className="text-[var(--text)]">Est. total</dt>
+              <dd className="text-[var(--text)]">{formatUsd(metrics.costUsd)}</dd>
             </div>
           </dl>
 
           {metrics.ttsFailover && (
-            <p className="mt-2.5 rounded-lg border border-amber-200 bg-amber-50 px-2 py-1.5 text-[11px] leading-snug text-amber-950">
+            <p className="mt-2.5 rounded-lg border border-[var(--warning-border)] bg-[var(--warning-bg)] px-2 py-1.5 text-[11px] leading-snug text-[var(--warning-text)]">
               Primary voice unavailable; using {metrics.ttsProvider} fallback.
             </p>
           )}
@@ -251,13 +251,13 @@ function MessageBubble({ message }: { message: TranscriptEvent }) {
       <div
         className={`max-w-[88%] rounded-2xl px-4 py-2.5 text-sm leading-relaxed ${
           isUser
-            ? "rounded-br-md bg-[var(--accent)] text-white"
-            : "rounded-bl-md border border-[var(--border)] bg-[#faf8f4] text-[var(--ink)]"
+            ? "rounded-br-md bg-[var(--accent)] text-[var(--accent-fg)]"
+            : "rounded-bl-md border border-[var(--border)] bg-[var(--surface-subtle)] text-[var(--text)]"
         }`}
       >
         <p
           className={`mb-0.5 text-[10px] font-semibold uppercase tracking-wider ${
-            isUser ? "text-white/70" : "text-[var(--muted)]"
+            isUser ? "text-[var(--accent-fg-muted)]" : "text-[var(--text-muted)]"
           }`}
         >
           {isUser ? "You" : "Margaret"}
@@ -417,9 +417,9 @@ export function SessionView({
       {supportAlert && (
         <div
           role="alert"
-          className="mb-5 flex items-start gap-3 rounded-2xl border border-amber-300 bg-amber-50 px-5 py-4 text-sm leading-relaxed text-amber-950"
+          className="mb-5 flex items-start gap-3 rounded-2xl border border-[var(--warning-border)] bg-[var(--warning-bg)] px-5 py-4 text-sm leading-relaxed text-[var(--warning-text)]"
         >
-          <LifeBuoy className="mt-0.5 h-5 w-5 shrink-0 text-amber-700" aria-hidden="true" />
+          <LifeBuoy className="mt-0.5 h-5 w-5 shrink-0 text-[var(--warning-text)]" aria-hidden="true" />
           <div>
             <p className="font-semibold">Support pause</p>
             <p className="mt-0.5">{supportAlert.message}</p>
@@ -428,10 +428,10 @@ export function SessionView({
       )}
 
       <div className="grid gap-6 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)]">
-        <section className="flex flex-col rounded-2xl border border-[var(--border)] bg-[var(--card)] p-6 shadow-sm">
+        <section className="flex flex-col rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-6 shadow-sm">
           <div className="flex items-center justify-between gap-3">
             <div className="flex items-center gap-2.5">
-              <span className="inline-flex items-center gap-2 text-xs font-medium text-[var(--muted)]">
+              <span className="inline-flex items-center gap-2 text-xs font-medium text-[var(--text-muted)]">
                 <span className={`h-2 w-2 rounded-full ${dotClass}`} aria-hidden="true" />
                 {connectionLabel}
               </span>
@@ -441,8 +441,8 @@ export function SessionView({
                   title="Visual countdown synced to the worker's 5-minute session cap"
                   className={`rounded-full border px-2 py-0.5 text-[11px] font-medium tabular-nums ${
                     remainingSeconds <= LOW_TIME_WARNING_SECONDS
-                      ? "border-amber-300 bg-amber-50 text-amber-950"
-                      : "border-[var(--border)] bg-white text-[var(--muted)]"
+                      ? "border-[var(--warning-border)] bg-[var(--warning-bg)] text-[var(--warning-text)]"
+                      : "border-[var(--border)] bg-[var(--surface)] text-[var(--text-muted)]"
                   }`}
                 >
                   {formatCountdown(remainingSeconds)}
@@ -450,18 +450,18 @@ export function SessionView({
               )}
             </div>
             <div className="flex items-center gap-2.5">
-              <span className="text-xs text-[var(--muted)]">Voice: {voiceName}</span>
+              <span className="text-xs text-[var(--text-muted)]">Voice: {voiceName}</span>
               {metrics && <SessionMetricsPill metrics={metrics} />}
             </div>
           </div>
 
           <div className="flex flex-1 flex-col items-center justify-center py-10 text-center">
-            <div className="mb-5 flex h-16 w-16 items-center justify-center rounded-2xl bg-[#e7efe9] text-[var(--accent)]">
+            <div className="mb-5 flex h-16 w-16 items-center justify-center rounded-2xl bg-[var(--accent-badge-bg)] text-[var(--accent)]">
               <HeartHandshake className="h-8 w-8" aria-hidden="true" />
             </div>
-            <h2 className="text-lg font-semibold text-[var(--ink)]">Margaret</h2>
+            <h2 className="text-lg font-semibold text-[var(--text)]">Margaret</h2>
             <p
-              className="mt-1 min-h-10 max-w-xs text-sm text-[var(--muted)]"
+              className="mt-1 min-h-10 max-w-xs text-sm text-[var(--text-muted)]"
               role="status"
               aria-live="polite"
             >
@@ -479,11 +479,11 @@ export function SessionView({
 
           <StartAudio
             label="Enable Margaret's audio"
-            className="mb-3 w-full rounded-xl border border-amber-300 bg-amber-50 px-4 py-2.5 text-sm font-medium text-amber-950 transition hover:bg-amber-100"
+            className="mb-3 w-full rounded-xl border border-[var(--warning-border)] bg-[var(--warning-bg)] px-4 py-2.5 text-sm font-medium text-[var(--warning-text)] transition hover:bg-[var(--warning-bg-hover)]"
           />
 
           {micError && (
-            <p role="alert" className="mb-3 text-center text-xs text-red-700">
+            <p role="alert" className="mb-3 text-center text-xs text-[var(--danger-text)]">
               {micError}
             </p>
           )}
@@ -502,8 +502,8 @@ export function SessionView({
               }
               className={`inline-flex items-center gap-2 rounded-xl border px-4 py-2.5 text-sm font-medium transition disabled:cursor-not-allowed disabled:opacity-50 ${
                 micEnabled
-                  ? "border-[var(--border)] bg-white text-[var(--ink)] hover:bg-[#faf8f4]"
-                  : "border-amber-300 bg-amber-50 text-amber-950 hover:bg-amber-100"
+                  ? "border-[var(--border)] bg-[var(--surface)] text-[var(--text)] hover:bg-[var(--surface-subtle)]"
+                  : "border-[var(--warning-border)] bg-[var(--warning-bg)] text-[var(--warning-text)] hover:bg-[var(--warning-bg-hover)]"
               }`}
             >
               {micEnabled ? (
@@ -518,13 +518,13 @@ export function SessionView({
               type="button"
               disabled={endingForFeedback}
               onClick={() => void handleEndSession()}
-              className="inline-flex items-center gap-2 rounded-xl bg-[#9e3b33] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-[#842f28] disabled:cursor-not-allowed disabled:opacity-60"
+              className="inline-flex items-center gap-2 rounded-xl bg-[var(--end-btn-bg)] px-4 py-2.5 text-sm font-semibold text-[var(--end-btn-fg)] transition hover:bg-[var(--end-btn-hover)] disabled:cursor-not-allowed disabled:opacity-60"
             >
               <PhoneOff className="h-4 w-4" aria-hidden="true" />
               {endingForFeedback ? "Preparing feedback..." : "End session"}
             </button>
           </div>
-          <p className="mt-3 text-center text-xs text-[var(--muted)]" aria-live="polite">
+          <p className="mt-3 text-center text-xs text-[var(--text-muted)]" aria-live="polite">
             {supportAlert
               ? "Click End session whenever you are ready."
               : micEnabled
@@ -533,10 +533,10 @@ export function SessionView({
           </p>
         </section>
 
-        <section className="flex flex-col rounded-2xl border border-[var(--border)] bg-[var(--card)] shadow-sm">
+        <section className="flex flex-col rounded-2xl border border-[var(--border)] bg-[var(--surface)] shadow-sm">
           <header className="flex items-baseline justify-between border-b border-[var(--border)] px-5 py-4">
-            <h2 className="text-sm font-semibold text-[var(--ink)]">Conversation</h2>
-            <span className="text-xs text-[var(--muted)]">Turn-by-turn preview</span>
+            <h2 className="text-sm font-semibold text-[var(--text)]">Conversation</h2>
+            <span className="text-xs text-[var(--text-muted)]">Turn-by-turn preview</span>
           </header>
           <div
             ref={scrollRef}
@@ -545,7 +545,7 @@ export function SessionView({
             aria-label="Turn-by-turn conversation preview"
           >
             {messages.length === 0 ? (
-              <p className="flex h-full items-center justify-center px-6 text-center text-sm leading-relaxed text-[var(--muted)]">
+              <p className="flex h-full items-center justify-center px-6 text-center text-sm leading-relaxed text-[var(--text-muted)]">
                 Margaret will greet you when she joins. Your words and her replies will
                 appear here, turn by turn.
               </p>

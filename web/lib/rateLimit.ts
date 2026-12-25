@@ -276,11 +276,25 @@ async function peekUpstashLimit(
   }
 }
 
+function getUpstashRestConfig(): { url: string; token: string } | null {
+  // Vercel's Upstash KV integration injects KV_REST_API_*; standalone Upstash uses UPSTASH_REDIS_REST_*.
+  const url = (
+    process.env.UPSTASH_REDIS_REST_URL?.trim() ||
+    process.env.KV_REST_API_URL?.trim() ||
+    ""
+  );
+  const token = (
+    process.env.UPSTASH_REDIS_REST_TOKEN?.trim() ||
+    process.env.KV_REST_API_TOKEN?.trim() ||
+    ""
+  );
+  return url && token ? { url, token } : null;
+}
+
 export async function peekTokenRateLimit(ip: string): Promise<RateLimitResult> {
-  const redisUrl = process.env.UPSTASH_REDIS_REST_URL?.trim();
-  const redisToken = process.env.UPSTASH_REDIS_REST_TOKEN?.trim();
-  if (redisUrl && redisToken) {
-    const redisResult = await peekUpstashLimit(ip, redisUrl, redisToken);
+  const cfg = getUpstashRestConfig();
+  if (cfg) {
+    const redisResult = await peekUpstashLimit(ip, cfg.url, cfg.token);
     if (redisResult) {
       return redisResult;
     }
@@ -308,10 +322,9 @@ export function toSessionQuota(result: RateLimitResult, bypassed = false): Sessi
 }
 
 export async function checkTokenRateLimit(ip: string): Promise<RateLimitResult> {
-  const redisUrl = process.env.UPSTASH_REDIS_REST_URL?.trim();
-  const redisToken = process.env.UPSTASH_REDIS_REST_TOKEN?.trim();
-  if (redisUrl && redisToken) {
-    const redisResult = await checkUpstashLimit(ip, redisUrl, redisToken);
+  const cfg = getUpstashRestConfig();
+  if (cfg) {
+    const redisResult = await checkUpstashLimit(ip, cfg.url, cfg.token);
     if (redisResult) {
       return redisResult;
     }

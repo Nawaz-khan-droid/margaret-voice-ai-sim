@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import Link from "next/link";
 import { LiveKitRoom } from "@livekit/components-react";
 import { HeartHandshake } from "lucide-react";
 import { SessionView } from "@/components/SessionView";
@@ -276,7 +277,25 @@ export default function HomePage() {
               </p>
             </div>
           </div>
-          <ThemeToggle />
+          <div className="flex items-center gap-2">
+            {phase !== "active" && (
+              <nav aria-label="Secondary pages" className="flex items-center gap-0.5 sm:gap-1">
+                <Link
+                  href="/avatar-preview"
+                  className="rounded-lg px-2 py-1.5 text-xs font-medium text-[var(--text-muted)] transition hover:bg-[var(--surface-subtle)] hover:text-[var(--text)] sm:px-2.5"
+                >
+                  Avatar
+                </Link>
+                <Link
+                  href="/design-note"
+                  className="rounded-lg px-2 py-1.5 text-xs font-medium text-[var(--text-muted)] transition hover:bg-[var(--surface-subtle)] hover:text-[var(--text)] sm:px-2.5"
+                >
+                  Design Note
+                </Link>
+              </nav>
+            )}
+            <ThemeToggle />
+          </div>
         </header>
 
         {phase !== "active" && feedback && (
@@ -359,7 +378,7 @@ export default function HomePage() {
               <span>
                 We value your privacy and the privacy of those around you. Your live audio
                 and transcript are temporarily processed only to run this practice session
-                and generate feedback—please avoid sharing real personal details. By
+                and generate feedback. Please avoid sharing real personal details. By
                 continuing, you consent, and you can stop anytime.
               </span>
             </label>
@@ -384,7 +403,7 @@ export default function HomePage() {
                 {quota.bypassed
                   ? "Sessions today: unlimited (bypass IP)"
                   : quota.remaining === 0
-                    ? `Sessions today: ${quota.used} of ${quota.limit} used — limit reached`
+                    ? `Sessions today: ${quota.used} of ${quota.limit} used (limit reached)`
                     : `Sessions today: ${quota.used} of ${quota.limit} used`}
               </p>
             )}

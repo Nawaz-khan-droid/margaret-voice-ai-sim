@@ -108,7 +108,7 @@ function useSupportAlert(): SupportEvent | null {
 
 function formatMs(ms: number | null): string {
   if (ms === null) {
-    return "—";
+    return "-";
   }
   return ms >= 1000 ? `${(ms / 1000).toFixed(2)}s` : `${ms}ms`;
 }

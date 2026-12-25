@@ -84,3 +84,32 @@ body {
 .lk-audio-bar.lk-highlighted {
   background-color: var(--accent);
 }
+
+@media print {
+  :root,
+  :root[data-theme="dark"] {
+    color-scheme: light;
+    --bg: #ffffff;
+    --surface: #ffffff;
+    --surface-subtle: #f6f6f6;
+    --border: #d4d4d4;
+    --text: #111111;
+    --text-muted: #444444;
+    --accent: #1f4f46;
+  }
+
+  body {
+    background: #ffffff;
+    color: #111111;
+  }
+
+  .no-print {
+    display: none !important;
+  }
+
+  .print-sheet {
+    border: 0 !important;
+    box-shadow: none !important;
+    padding: 0 !important;
+  }
+}

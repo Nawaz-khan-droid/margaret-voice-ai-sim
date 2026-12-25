@@ -11,13 +11,23 @@ interface RateLimitEntry {
 
 export interface RateLimitResult {
   allowed: boolean;
+  used: number;
   remaining: number;
   retryAfterSeconds: number;
 }
 
+export interface SessionQuota {
+  used: number;
+  limit: number;
+  remaining: number;
+  retryAfterSeconds: number;
+  bypassed: boolean;
+}
+
 const DEFAULT_WINDOW_MS = 24 * 60 * 60 * 1000; // 24 hours (4 sessions of up to 5 min each)
 const DEFAULT_WINDOW_SECONDS = Math.floor(DEFAULT_WINDOW_MS / 1000);
-const DEFAULT_MAX_REQUESTS = 4;
+export const SESSION_LIMIT_MAX = 4;
+const DEFAULT_MAX_REQUESTS = SESSION_LIMIT_MAX;
 const MAX_TRACKED_IPS = 2000;
 const UPSTASH_TIMEOUT_MS = 2500;
 // Single Redis Lua eval keeps INCR + conditional EXPIRE atomic so a crash cannot leave TTL = -1.
@@ -37,6 +47,24 @@ export class SlidingWindowRateLimiter {
     this.windowMs = windowMs;
   }
 
+  peek(key: string, now = Date.now()): RateLimitResult {
+    const cutoff = now - this.windowMs;
+    const existing = this.hits.get(key);
+    const active = existing ? existing.timestamps.filter((t) => t > cutoff) : [];
+    const used = Math.min(active.length, this.maxRequests);
+    if (active.length >= this.maxRequests) {
+      const oldest = active[0] ?? now;
+      const retryAfterSeconds = Math.max(1, Math.ceil((oldest + this.windowMs - now) / 1000));
+      return { allowed: false, used, remaining: 0, retryAfterSeconds };
+    }
+    return {
+      allowed: true,
+      used,
+      remaining: Math.max(0, this.maxRequests - used),
+      retryAfterSeconds: 0,
+    };
+  }
+
   check(key: string, now = Date.now()): RateLimitResult {
     const cutoff = now - this.windowMs;
     const existing = this.hits.get(key);
@@ -46,7 +74,7 @@ export class SlidingWindowRateLimiter {
       const oldest = active[0] ?? now;
       const retryAfterSeconds = Math.max(1, Math.ceil((oldest + this.windowMs - now) / 1000));
       this.hits.set(key, { timestamps: active });
-      return { allowed: false, remaining: 0, retryAfterSeconds };
+      return { allowed: false, used: this.maxRequests, remaining: 0, retryAfterSeconds };
     }
 
     active.push(now);
@@ -69,6 +97,7 @@ export class SlidingWindowRateLimiter {
 
     return {
       allowed: true,
+      used: active.length,
       remaining: Math.max(0, this.maxRequests - active.length),
       retryAfterSeconds: 0,
     };
@@ -164,12 +193,14 @@ async function checkUpstashLimit(
     if (count > DEFAULT_MAX_REQUESTS) {
       return {
         allowed: false,
+        used: DEFAULT_MAX_REQUESTS,
         remaining: 0,
         retryAfterSeconds: Math.max(1, ttl > 0 ? Math.ceil(ttl) : DEFAULT_WINDOW_SECONDS),
       };
     }
     return {
       allowed: true,
+      used: Math.max(0, Math.min(DEFAULT_MAX_REQUESTS, count)),
       remaining: Math.max(0, DEFAULT_MAX_REQUESTS - count),
       retryAfterSeconds: 0,
     };
@@ -180,6 +211,100 @@ async function checkUpstashLimit(
     );
     return null;
   }
+}
+
+async function peekUpstashLimit(
+  ip: string,
+  redisUrl: string,
+  redisToken: string
+): Promise<RateLimitResult | null> {
+  const key = `margaret:rl:${ip}`;
+  const base = redisUrl.replace(/\/+$/, "");
+  const headers = {
+    Authorization: `Bearer ${redisToken}`,
+    "Content-Type": "application/json",
+  };
+
+  try {
+    const res = await fetch(`${base}/pipeline`, {
+      method: "POST",
+      headers,
+      body: JSON.stringify([
+        ["GET", key],
+        ["TTL", key],
+      ]),
+      cache: "no-store",
+      signal: AbortSignal.timeout(UPSTASH_TIMEOUT_MS),
+    });
+    if (!res.ok) {
+      console.warn(
+        `[rateLimit] Upstash peek returned HTTP ${res.status}; falling back to in-memory limiter`
+      );
+      return null;
+    }
+    const data = (await res.json()) as Array<{ result?: unknown }>;
+    if (!Array.isArray(data) || data.length < 2) {
+      return null;
+    }
+    const rawCount = data[0]?.result;
+    const count = rawCount === null || rawCount === undefined ? 0 : Number(rawCount);
+    const ttl = Number(data[1]?.result ?? -1);
+    if (!Number.isFinite(count) || !Number.isFinite(ttl)) {
+      return null;
+    }
+    const used = Math.max(0, Math.min(DEFAULT_MAX_REQUESTS, Math.floor(count)));
+    if (count >= DEFAULT_MAX_REQUESTS) {
+      return {
+        allowed: false,
+        used,
+        remaining: 0,
+        retryAfterSeconds: Math.max(1, ttl > 0 ? Math.ceil(ttl) : DEFAULT_WINDOW_SECONDS),
+      };
+    }
+    return {
+      allowed: true,
+      used,
+      remaining: Math.max(0, DEFAULT_MAX_REQUESTS - used),
+      retryAfterSeconds: 0,
+    };
+  } catch (error) {
+    const reason = error instanceof Error ? error.name : "unknown";
+    console.warn(
+      `[rateLimit] Upstash peek failed (${reason}); falling back to in-memory limiter`
+    );
+    return null;
+  }
+}
+
+export async function peekTokenRateLimit(ip: string): Promise<RateLimitResult> {
+  const redisUrl = process.env.UPSTASH_REDIS_REST_URL?.trim();
+  const redisToken = process.env.UPSTASH_REDIS_REST_TOKEN?.trim();
+  if (redisUrl && redisToken) {
+    const redisResult = await peekUpstashLimit(ip, redisUrl, redisToken);
+    if (redisResult) {
+      return redisResult;
+    }
+  }
+  return tokenRateLimiter.peek(ip);
+}
+
+export function toSessionQuota(result: RateLimitResult, bypassed = false): SessionQuota {
+  if (bypassed) {
+    return {
+      used: 0,
+      limit: DEFAULT_MAX_REQUESTS,
+      remaining: DEFAULT_MAX_REQUESTS,
+      retryAfterSeconds: 0,
+      bypassed: true,
+    };
+  }
+  return {
+    used: result.used,
+    limit: DEFAULT_MAX_REQUESTS,
+    remaining: result.remaining,
+    retryAfterSeconds: result.retryAfterSeconds,
+    bypassed: false,
+  };
 }
 
 export async function checkTokenRateLimit(ip: string): Promise<RateLimitResult> {

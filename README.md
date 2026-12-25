@@ -157,7 +157,7 @@ pnpm --dir web build
 
 ### 2. Python worker on LiveKit Cloud
 
-Currently deployed to LiveKit Cloud (`ap-south`, production): agent **`CA_bFipvapTgbtb`**, version **`gAA2nWSBkNPq`** (recorded in `agent/livekit.toml`).
+Currently deployed to LiveKit Cloud (`ap-south`, production): agent **`CA_bFipvapTgbtb`**, version **`mZxCBraruHCG`** (recorded in `agent/livekit.toml`).
 
 To redeploy after changes (with `lk` CLI authenticated via `lk cloud auth`):
 

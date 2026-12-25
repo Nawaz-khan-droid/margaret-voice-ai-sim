@@ -2,7 +2,15 @@ import { randomUUID } from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { AccessToken } from "livekit-server-sdk";
 import { isVoiceProvider, type VoiceProvider } from "@/lib/contract";
-import { checkTokenRateLimit, extractClientIp, isBypassedIp } from "@/lib/rateLimit";
+import {
+  checkTokenRateLimit,
+  extractClientIp,
+  isBypassedIp,
+  peekTokenRateLimit,
+  SESSION_LIMIT_MAX,
+  toSessionQuota,
+  type SessionQuota,
+} from "@/lib/rateLimit";
 
 const TOKEN_TTL = "5m";
 const MAX_BODY_BYTES = 1024;
@@ -41,6 +49,22 @@ function jsonError(
   );
 }
 
+// Read-only quota check so the idle screen displays real server-side sessions used today.
+export async function GET(req: NextRequest): Promise<NextResponse> {
+  if (!isAllowedOrigin(req)) {
+    return jsonError("Forbidden origin.", 403);
+  }
+  const clientIp = extractClientIp(req.headers);
+  const bypassed = isBypassedIp(clientIp, process.env.RATE_LIMIT_BYPASS_IPS);
+  const quota: SessionQuota = bypassed
+    ? toSessionQuota(
+        { allowed: true, used: 0, remaining: SESSION_LIMIT_MAX, retryAfterSeconds: 0 },
+        true
+      )
+    : toSessionQuota(await peekTokenRateLimit(clientIp), false);
+  return NextResponse.json(quota, { headers: { "Cache-Control": "no-store" } });
+}
+
 // Mint a short-lived LiveKit join token for one student session.
 export async function POST(req: NextRequest): Promise<NextResponse> {
   if (!isAllowedOrigin(req)) {
@@ -56,13 +80,30 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
   }
 
   const clientIp = extractClientIp(req.headers);
-  if (!isBypassedIp(clientIp, process.env.RATE_LIMIT_BYPASS_IPS)) {
+  const bypassed = isBypassedIp(clientIp, process.env.RATE_LIMIT_BYPASS_IPS);
+  let quota: SessionQuota;
+  if (bypassed) {
+    quota = toSessionQuota(
+      { allowed: true, used: 0, remaining: SESSION_LIMIT_MAX, retryAfterSeconds: 0 },
+      true
+    );
+  } else {
     const limit = await checkTokenRateLimit(clientIp);
+    quota = toSessionQuota(limit, false);
     if (!limit.allowed) {
-      return jsonError(
-        "Too many sessions started recently. Please wait a few minutes and try again.",
-        429,
-        { "Retry-After": String(limit.retryAfterSeconds) }
+      return NextResponse.json(
+        {
+          error:
+            "Too many sessions started recently. Please wait a few minutes and try again.",
+          quota,
+        },
+        {
+          status: 429,
+          headers: {
+            "Cache-Control": "no-store",
+            "Retry-After": String(limit.retryAfterSeconds),
+          },
+        }
       );
     }
   }
@@ -120,7 +161,7 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
   try {
     const jwt = await token.toJwt();
     return NextResponse.json(
-      { token: jwt, serverUrl, roomName, voice },
+      { token: jwt, serverUrl, roomName, voice, quota },
       { headers: { "Cache-Control": "no-store" } }
     );
   } catch (error) {

@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { LiveKitRoom } from "@livekit/components-react";
 import { HeartHandshake } from "lucide-react";
 import { SessionView } from "@/components/SessionView";
@@ -19,11 +19,33 @@ interface ActiveConnection {
   voice: VoiceProvider;
 }
 
+interface QuotaInfo {
+  used: number;
+  limit: number;
+  remaining: number;
+  retryAfterSeconds: number;
+  bypassed: boolean;
+}
+
 interface TokenResponse {
   token?: string;
   serverUrl?: string;
   voice?: unknown;
+  quota?: QuotaInfo;
   error?: string;
+}
+
+function isQuotaInfo(value: unknown): value is QuotaInfo {
+  if (typeof value !== "object" || value === null) {
+    return false;
+  }
+  const q = value as Record<string, unknown>;
+  return (
+    typeof q.used === "number" &&
+    typeof q.limit === "number" &&
+    typeof q.remaining === "number" &&
+    typeof q.bypassed === "boolean"
+  );
 }
 
 function FeedbackCard({
@@ -89,8 +111,8 @@ function playStartListeningChime(): void {
     const ctx = new AudioCtx();
     const now = ctx.currentTime;
     const notes = [
-      { freq: 523.25, start: 0, duration: 0.14 },
-      { freq: 659.25, start: 0.08, duration: 0.18 },
+      { freq: 523.25, start: 0, duration: 0.18 },
+      { freq: 659.25, start: 0.09, duration: 0.24 },
     ];
     for (const note of notes) {
       const osc = ctx.createOscillator();
@@ -98,7 +120,7 @@ function playStartListeningChime(): void {
       osc.type = "sine";
       osc.frequency.setValueAtTime(note.freq, now + note.start);
       gain.gain.setValueAtTime(0.0001, now + note.start);
-      gain.gain.exponentialRampToValueAtTime(0.05, now + note.start + 0.02);
+      gain.gain.exponentialRampToValueAtTime(0.18, now + note.start + 0.02);
       gain.gain.exponentialRampToValueAtTime(0.0001, now + note.start + note.duration);
       osc.connect(gain);
       gain.connect(ctx.destination);
@@ -107,7 +129,7 @@ function playStartListeningChime(): void {
     }
     setTimeout(() => {
       void ctx.close().catch(() => {});
-    }, 450);
+    }, 520);
   } catch {
     // Audio feedback is purely decorative and must never block joining a session.
   }
@@ -117,10 +139,30 @@ export default function HomePage() {
   const [phase, setPhase] = useState<Phase>("idle");
   const [voice, setVoice] = useState<VoiceProvider>("cartesia");
   const [consented, setConsented] = useState(false);
+  const [quota, setQuota] = useState<QuotaInfo | null>(null);
   const [connection, setConnection] = useState<ActiveConnection | null>(null);
   const [feedback, setFeedback] = useState<FeedbackEvent | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+
+  const refreshQuota = useCallback(async () => {
+    try {
+      const res = await fetch("/api/token", { method: "GET", cache: "no-store" });
+      if (!res.ok) {
+        return;
+      }
+      const data: unknown = await res.json();
+      if (isQuotaInfo(data)) {
+        setQuota(data);
+      }
+    } catch {
+      // Omit the quota label rather than displaying a fake count if the check fails.
+    }
+  }, []);
+
+  useEffect(() => {
+    void refreshQuota();
+  }, [refreshQuota]);
 
   // Check microphone permission first so denied/missing mics never consume a rate-limit slot.
   const startSession = useCallback(async () => {
@@ -167,6 +209,9 @@ export default function HomePage() {
         body: JSON.stringify({ voice }),
       });
       const data = (await res.json().catch(() => ({}))) as TokenResponse;
+      if (isQuotaInfo(data.quota)) {
+        setQuota(data.quota);
+      }
 
       if (!res.ok || !data.token || !data.serverUrl) {
         throw new Error(
@@ -196,7 +241,8 @@ export default function HomePage() {
     setConnection(null);
     setPhase("idle");
     setNotice("Session ended. Start a new one whenever you are ready.");
-  }, []);
+    void refreshQuota();
+  }, [refreshQuota]);
 
   const handleFeedback = useCallback((next: FeedbackEvent) => {
     setFeedback(next);
@@ -251,7 +297,7 @@ export default function HomePage() {
         {(phase === "idle" || phase === "connecting") && (
           <section className="rounded-2xl border border-[var(--border)] bg-[var(--card)] p-6 shadow-sm sm:p-8">
             <h2 className="text-lg font-semibold tracking-tight text-[var(--ink)]">
-              Practice an unhurried morning check-in
+              Start a conversation with Margaret
             </h2>
             <p className="mt-2 text-sm leading-relaxed text-[var(--muted)]">
               Margaret is 82, lives in residential care, and is reluctant to shower this
@@ -322,6 +368,22 @@ export default function HomePage() {
             >
               {phase === "connecting" ? "Connecting to Margaret..." : "Start session"}
             </button>
+
+            {quota && (
+              <p
+                className={`mt-3 text-center text-xs tabular-nums ${
+                  !quota.bypassed && quota.remaining === 0
+                    ? "font-medium text-amber-900"
+                    : "text-[var(--muted)]"
+                }`}
+              >
+                {quota.bypassed
+                  ? "Sessions today: unlimited (bypass IP)"
+                  : quota.remaining === 0
+                    ? `Sessions today: ${quota.used} of ${quota.limit} used — limit reached`
+                    : `Sessions today: ${quota.used} of ${quota.limit} used`}
+              </p>
+            )}
           </section>
         )}
 

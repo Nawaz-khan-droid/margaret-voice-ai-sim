@@ -149,7 +149,8 @@ class PromptMemoryAndSafetyTests(unittest.TestCase):
         self.assertIn("Margaret", MARGARET_INSTRUCTIONS)
         self.assertIn("# Guardrails", MARGARET_INSTRUCTIONS)
         self.assertIn("trigger_distress_support", MARGARET_INSTRUCTIONS)
-        self.assertNotIn("student", MARGARET_INSTRUCTIONS.lower())
+        self.assertIn("visitor", MARGARET_INSTRUCTIONS.lower())
+        self.assertIn("student", MARGARET_INSTRUCTIONS.lower())
         self.assertNotIn("training and coach", MARGARET_INSTRUCTIONS)
 
     def test_session_memory_tracks_comforts_and_clears(self) -> None:

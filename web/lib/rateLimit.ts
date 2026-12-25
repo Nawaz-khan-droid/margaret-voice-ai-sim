@@ -161,10 +161,17 @@ async function checkUpstashLimit(
   };
 
   try {
-    const res = await fetch(`${base}/eval`, {
+    // Upstash REST command-array format posts ["EVAL", script, numkeys, key, ttl] to the root URL.
+    const res = await fetch(base, {
       method: "POST",
       headers,
-      body: JSON.stringify([UPSTASH_ATOMIC_INCR_LUA, "1", key, String(DEFAULT_WINDOW_SECONDS)]),
+      body: JSON.stringify([
+        "EVAL",
+        UPSTASH_ATOMIC_INCR_LUA,
+        "1",
+        key,
+        String(DEFAULT_WINDOW_SECONDS),
+      ]),
       cache: "no-store",
       signal: AbortSignal.timeout(UPSTASH_TIMEOUT_MS),
     });
@@ -175,6 +182,10 @@ async function checkUpstashLimit(
       return null;
     }
     const data = (await res.json()) as { result?: unknown; error?: unknown };
+    if (data.error) {
+      console.warn("[rateLimit] Upstash EVAL returned an error; failing open to in-memory limiter");
+      return null;
+    }
     if (!Array.isArray(data.result) || data.result.length < 2) {
       console.warn(
         "[rateLimit] Upstash returned unexpected payload; failing open to in-memory limiter"

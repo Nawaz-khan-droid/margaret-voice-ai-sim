@@ -188,7 +188,7 @@ def build_llm(settings: Settings, *, max_tokens: int = LLM_MAX_OUTPUT_TOKENS) ->
     """Build Gemini primary LLM with optional Groq native FallbackAdapter.
 
     Keep default thinking config on Gemini 3.5 Flash-Lite (0 thinking tokens).
-    Set reasoning_effort='low' on Groq gpt-oss-20b so reasoning doesn't exhaust tokens.
+    Set reasoning_effort='low' on Groq gpt-oss-120b so reasoning doesn't exhaust tokens.
     """
     primary = google.LLM(
         api_key=settings.google_api_key,

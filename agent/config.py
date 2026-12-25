@@ -41,7 +41,7 @@ MAX_TURNS_PER_SESSION = 25
 # Note: keep default thinking config (no thinking_level="low") on Gemini 3.5 Flash-Lite
 # so thinking tokens don't add ~1s TTFT or truncate spoken replies.
 LLM_MODEL = "gemini-3.5-flash-lite"
-FALLBACK_LLM_MODEL = "openai/gpt-oss-20b"
+FALLBACK_LLM_MODEL = "openai/gpt-oss-120b"
 LLM_ATTEMPT_TIMEOUT_S = 6.0
 LLM_MAX_OUTPUT_TOKENS = 250
 FEEDBACK_MAX_OUTPUT_TOKENS = 420
@@ -67,9 +67,9 @@ DEEPGRAM_STT_USD_PER_MIN = 0.0058
 # Google AI Studio Gemini 3.5 Flash-Lite paid tier (output includes thinking tokens).
 GEMINI_INPUT_USD_PER_1M_TOKENS = 0.30
 GEMINI_OUTPUT_USD_PER_1M_TOKENS = 2.50
-# Groq openai/gpt-oss-20b API pricing.
-GROQ_INPUT_USD_PER_1M_TOKENS = 0.075
-GROQ_OUTPUT_USD_PER_1M_TOKENS = 0.30
+# Groq openai/gpt-oss-120b API pricing (console.groq.com).
+GROQ_INPUT_USD_PER_1M_TOKENS = 0.33
+GROQ_OUTPUT_USD_PER_1M_TOKENS = 0.71
 # Cartesia Sonic-3 Pro effective rate ($5/mo for 100k credits; ~1 credit/char).
 CARTESIA_USD_PER_1M_CHARS = 50.00
 # ElevenLabs Flash v2.5 API rate ($0.04 per 1,000 characters).

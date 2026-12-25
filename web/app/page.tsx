@@ -86,12 +86,40 @@ export default function HomePage() {
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
-  // Request a room token, then let LiveKitRoom own the WebRTC lifecycle.
+  // Check microphone permission first so denied/missing mics never consume a rate-limit slot.
   const startSession = useCallback(async () => {
     setError(null);
     setNotice(null);
     setFeedback(null);
     setPhase("connecting");
+
+    if (typeof navigator === "undefined" || !navigator.mediaDevices?.getUserMedia) {
+      setError(
+        "Your browser does not support microphone access. Please try a recent version of Chrome, Edge, or Safari."
+      );
+      setPhase("idle");
+      return;
+    }
+
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      stream.getTracks().forEach((track) => track.stop());
+    } catch (micErr) {
+      const errName = micErr instanceof Error ? micErr.name : "";
+      if (errName === "NotAllowedError" || errName === "PermissionDeniedError") {
+        setError(
+          "Microphone access is blocked. Allow microphone permission in your browser settings, then click Start session again."
+        );
+      } else if (errName === "NotFoundError" || errName === "DevicesNotFoundError") {
+        setError("No microphone was found. Connect a microphone and try again.");
+      } else {
+        setError(
+          "Could not access your microphone. Check your device and browser permission, then try again."
+        );
+      }
+      setPhase("idle");
+      return;
+    }
 
     try {
       const res = await fetch("/api/token", {

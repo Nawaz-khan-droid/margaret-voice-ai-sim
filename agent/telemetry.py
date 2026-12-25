@@ -1,7 +1,8 @@
-"""Lightweight backend-only cost and latency tracking for a voice session.
+"""Lightweight cost and latency tracking for a voice session.
 
 Rates live in config.py and are based on published provider API pricing.
-Nothing here is published over the DataChannel or rendered in the UI.
+Final totals are logged in [SESSION_SUMMARY] and per-turn snapshots are
+published over the margaret.metrics DataChannel for the collapsible UI pill.
 """
 
 from __future__ import annotations

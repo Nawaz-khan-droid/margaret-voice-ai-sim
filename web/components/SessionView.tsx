@@ -40,6 +40,7 @@ import {
 
 const MAX_MESSAGES = 100;
 const FEEDBACK_TIMEOUT_MS = 12_000;
+const FEEDBACK_DISCONNECT_FALLBACK_MS = 1_500;
 
 const STATUS_TEXT: Record<string, string> = {
   connecting: "Connecting to the room...",
@@ -237,6 +238,11 @@ export function SessionView({
   const [endingForFeedback, setEndingForFeedback] = useState(false);
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const endTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const endingForFeedbackRef = useRef(false);
+
+  useEffect(() => {
+    endingForFeedbackRef.current = endingForFeedback;
+  }, [endingForFeedback]);
 
   const handleFeedbackMessage = useCallback(
     (msg: { payload: Uint8Array }) => {
@@ -249,8 +255,14 @@ export function SessionView({
         endTimeoutRef.current = null;
       }
       onFeedback(event);
+      // Fallback disconnect if the worker's disconnect packet is delayed or dropped.
+      if (endingForFeedbackRef.current) {
+        endTimeoutRef.current = setTimeout(() => {
+          void room.disconnect();
+        }, FEEDBACK_DISCONNECT_FALLBACK_MS);
+      }
     },
-    [onFeedback]
+    [onFeedback, room]
   );
 
   useDataChannel(FEEDBACK_TOPIC, handleFeedbackMessage);

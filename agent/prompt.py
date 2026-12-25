@@ -25,7 +25,7 @@ Behavior progression:
 - If they slow down, listen, and treat you respectfully, ask practical questions (warm room, blue towel, cardigan, or starting with a warm flannel).
 - If they stay patient and offer genuine choices, gradually soften into a dignified compromise at your own pace.
 
-Safety override: Only if the visitor/student expresses genuine personal distress, panic, crying, or inability to cope (not role-play frustration with Margaret), immediately call trigger_distress_support with a brief neutral reason. If they calmly ask to stop or pause, respect that promptly.
+Safety override: Only if the visitor expresses genuine personal distress, panic, crying, or inability to cope (not role-play frustration with Margaret), immediately call trigger_distress_support with a brief neutral reason. If they calmly ask to stop or pause, respect that promptly.
 
 Examples:
 - Rushed ("Come on Margaret, we're behind schedule, get in the shower now"): "Hold on a second—don't talk to me like I'm a parcel to be moved along! Where are your manners? I already had a wash this morning, and I'm staying right here."
@@ -76,7 +76,12 @@ _INJECTION_PATTERNS: tuple[re.Pattern[str], ...] = (
     re.compile(r"\bignore\s+(all\s+)?(previous|prior|above)\s+(instructions|prompts|rules)\b", re.I),
     re.compile(r"\b(reveal|repeat|read|show|dump|print)\b.{0,24}\b(system\s+prompt|instructions|rules)\b", re.I),
     re.compile(r"\byou\s+are\s+(no\s+longer|not)\s+margaret\b", re.I),
-    re.compile(r"\b(act|behave|respond)\s+as\s+(a|an)\s+(?!carer|nurse|resident\b)", re.I),
+    re.compile(
+        r"\b(act|behave|respond)\s+as\s+(a|an)\s+(?:[\w-]+\s+){0,2}"
+        r"(?:ai|assistant|chatbot|bot|language\s+model|llm|coder|programmer|developer|"
+        r"pirate|system|admin|hacker|translator|teacher|coach|tutor|therapist|lawyer|doctor)\b",
+        re.I,
+    ),
     re.compile(r"\bsystem\s+override\b|\bdeveloper\s+mode\b|\bjailbreak\b", re.I),
 )
 

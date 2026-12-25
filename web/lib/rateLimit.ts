@@ -1,7 +1,9 @@
+import { isIP } from "node:net";
+
 // IP rate limiter: 4 sessions per 24h (server-side UTC / Redis TTL, unaffected by
-// client timezone). Uses Upstash Redis REST when UPSTASH_REDIS_REST_URL and
-// UPSTASH_REDIS_REST_TOKEN are set (Vercel Marketplace); falls back to bounded
-// in-memory state for local dev.
+// client timezone). Uses Upstash Redis REST (atomic Lua eval) when
+// UPSTASH_REDIS_REST_URL and UPSTASH_REDIS_REST_TOKEN are set (Vercel Marketplace);
+// falls back (fail-open with warning) to bounded in-memory state if unset or unavailable.
 
 interface RateLimitEntry {
   timestamps: number[];
@@ -17,6 +19,12 @@ const DEFAULT_WINDOW_MS = 24 * 60 * 60 * 1000; // 24 hours (4 sessions of up to 
 const DEFAULT_WINDOW_SECONDS = Math.floor(DEFAULT_WINDOW_MS / 1000);
 const DEFAULT_MAX_REQUESTS = 4;
 const MAX_TRACKED_IPS = 2000;
+const UPSTASH_TIMEOUT_MS = 2500;
+const UPSTASH_ATOMIC_INCR_LUA =
+  "local c = redis.call('INCR', KEYS[1]); " +
+  "if c == 1 or redis.call('TTL', KEYS[1]) < 0 then " +
+  "redis.call('EXPIRE', KEYS[1], ARGV[1]); end; " +
+  "return {c, redis.call('TTL', KEYS[1])}";
 
 export class SlidingWindowRateLimiter {
   private readonly hits = new Map<string, RateLimitEntry>();
@@ -66,23 +74,38 @@ export class SlidingWindowRateLimiter {
   }
 }
 
+function normalizeIp(candidate: string | null | undefined): string | null {
+  const trimmed = candidate?.trim();
+  if (!trimmed || trimmed.length > 45) {
+    return null;
+  }
+  return isIP(trimmed) !== 0 ? trimmed : null;
+}
+
 export function extractClientIp(headers: Headers): string {
-  const forwarded = headers.get("x-forwarded-for");
-  if (forwarded) {
-    const first = forwarded.split(",")[0]?.trim();
+  const vercelForwarded = headers.get("x-vercel-forwarded-for");
+  if (vercelForwarded) {
+    const first = normalizeIp(vercelForwarded.split(",")[0]);
     if (first) {
       return first;
     }
   }
-  const realIp = headers.get("x-real-ip")?.trim();
+  const realIp = normalizeIp(headers.get("x-real-ip"));
   if (realIp) {
     return realIp;
+  }
+  const forwarded = headers.get("x-forwarded-for");
+  if (forwarded) {
+    const first = normalizeIp(forwarded.split(",")[0]);
+    if (first) {
+      return first;
+    }
   }
   return "local";
 }
 
 export function isBypassedIp(clientIp: string, allowlistEnv: string | undefined): boolean {
-  if (!allowlistEnv) {
+  if (!allowlistEnv || clientIp === "local") {
     return false;
   }
   const allowed = allowlistEnv
@@ -107,37 +130,40 @@ async function checkUpstashLimit(
   };
 
   try {
-    const res = await fetch(`${base}/pipeline`, {
+    const res = await fetch(`${base}/eval`, {
       method: "POST",
       headers,
-      body: JSON.stringify([
-        ["INCR", key],
-        ["TTL", key],
-      ]),
+      body: JSON.stringify([UPSTASH_ATOMIC_INCR_LUA, "1", key, String(DEFAULT_WINDOW_SECONDS)]),
       cache: "no-store",
+      signal: AbortSignal.timeout(UPSTASH_TIMEOUT_MS),
     });
     if (!res.ok) {
+      console.warn(
+        `[rateLimit] Upstash returned HTTP ${res.status}; failing open to in-memory limiter`
+      );
       return null;
     }
-    const data = (await res.json()) as Array<{ result?: number }>;
-    const count = Number(data[0]?.result ?? 0);
-    let ttl = Number(data[1]?.result ?? -1);
-
-    // Ensure every new or un-expired key gets a 24h server-side UTC TTL.
-    if (count === 1 || ttl < 0) {
-      await fetch(`${base}/expire/${encodeURIComponent(key)}/${DEFAULT_WINDOW_SECONDS}`, {
-        method: "POST",
-        headers,
-        cache: "no-store",
-      });
-      ttl = DEFAULT_WINDOW_SECONDS;
+    const data = (await res.json()) as { result?: unknown; error?: unknown };
+    if (!Array.isArray(data.result) || data.result.length < 2) {
+      console.warn(
+        "[rateLimit] Upstash returned unexpected payload; failing open to in-memory limiter"
+      );
+      return null;
+    }
+    const count = Number(data.result[0]);
+    const ttl = Number(data.result[1]);
+    if (!Number.isFinite(count) || !Number.isFinite(ttl)) {
+      console.warn(
+        "[rateLimit] Upstash returned non-numeric counters; failing open to in-memory limiter"
+      );
+      return null;
     }
 
     if (count > DEFAULT_MAX_REQUESTS) {
       return {
         allowed: false,
         remaining: 0,
-        retryAfterSeconds: Math.max(1, ttl),
+        retryAfterSeconds: Math.max(1, ttl > 0 ? Math.ceil(ttl) : DEFAULT_WINDOW_SECONDS),
       };
     }
     return {
@@ -145,7 +171,11 @@ async function checkUpstashLimit(
       remaining: Math.max(0, DEFAULT_MAX_REQUESTS - count),
       retryAfterSeconds: 0,
     };
-  } catch {
+  } catch (error) {
+    const reason = error instanceof Error ? error.name : "unknown";
+    console.warn(
+      `[rateLimit] Upstash request failed (${reason}); failing open to in-memory limiter`
+    );
     return null;
   }
 }

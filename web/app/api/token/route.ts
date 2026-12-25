@@ -4,7 +4,30 @@ import { AccessToken } from "livekit-server-sdk";
 import { isVoiceProvider, type VoiceProvider } from "@/lib/contract";
 import { checkTokenRateLimit, extractClientIp, isBypassedIp } from "@/lib/rateLimit";
 
-const TOKEN_TTL = "15m";
+const TOKEN_TTL = "5m";
+const MAX_BODY_BYTES = 1024;
+
+function isAllowedOrigin(req: NextRequest): boolean {
+  const fetchSite = req.headers.get("sec-fetch-site");
+  if (fetchSite && fetchSite !== "same-origin" && fetchSite !== "none") {
+    return false;
+  }
+  const origin = req.headers.get("origin");
+  if (!origin) {
+    return true;
+  }
+  const expectedHost = (req.headers.get("x-forwarded-host") ?? req.headers.get("host"))
+    ?.split(",")[0]
+    ?.trim();
+  if (!expectedHost) {
+    return false;
+  }
+  try {
+    return new URL(origin).host === expectedHost;
+  } catch {
+    return false;
+  }
+}
 
 function jsonError(
   message: string,
@@ -19,6 +42,18 @@ function jsonError(
 
 // Mint a short-lived LiveKit join token for one student session.
 export async function POST(req: NextRequest): Promise<NextResponse> {
+  if (!isAllowedOrigin(req)) {
+    return jsonError("Forbidden origin.", 403);
+  }
+
+  const contentLengthHeader = req.headers.get("content-length");
+  if (contentLengthHeader) {
+    const contentLength = Number(contentLengthHeader);
+    if (Number.isFinite(contentLength) && contentLength > MAX_BODY_BYTES) {
+      return jsonError("Request body is too large.", 413);
+    }
+  }
+
   const clientIp = extractClientIp(req.headers);
   if (!isBypassedIp(clientIp, process.env.RATE_LIMIT_BYPASS_IPS)) {
     const limit = await checkTokenRateLimit(clientIp);
@@ -43,14 +78,20 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
     );
   }
 
-  // Read the optional voice preference; malformed or empty bodies use the default.
+  // Read the optional voice preference with a strict size cap; malformed or empty bodies use the default.
   let voice: VoiceProvider = "cartesia";
   try {
-    const body: unknown = await req.json();
-    if (typeof body === "object" && body !== null && "voice" in body) {
-      const requested = (body as { voice?: unknown }).voice;
-      if (isVoiceProvider(requested)) {
-        voice = requested;
+    const rawBody = await req.text();
+    if (Buffer.byteLength(rawBody, "utf8") > MAX_BODY_BYTES) {
+      return jsonError("Request body is too large.", 413);
+    }
+    if (rawBody.trim()) {
+      const body: unknown = JSON.parse(rawBody);
+      if (typeof body === "object" && body !== null && "voice" in body) {
+        const requested = (body as { voice?: unknown }).voice;
+        if (isVoiceProvider(requested)) {
+          voice = requested;
+        }
       }
     }
   } catch {
@@ -82,7 +123,8 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
       { headers: { "Cache-Control": "no-store" } }
     );
   } catch (error) {
-    console.error("[token] failed to mint LiveKit token", error);
+    const reason = error instanceof Error ? error.name : "unknown";
+    console.error(`[token] failed to mint LiveKit token (${reason})`);
     return jsonError(
       "The voice room is temporarily unavailable. Please try again shortly.",
       500

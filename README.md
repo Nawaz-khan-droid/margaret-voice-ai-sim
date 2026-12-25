@@ -12,7 +12,7 @@ flowchart LR
     end
 
     subgraph Vercel["Vercel Hobby (web/ only)"]
-        TokenAPI["POST /api/token<br/>IP rate limit + JWT mint<br/>(15m TTL, voice metadata)"]
+        TokenAPI["POST /api/token<br/>IP rate limit + JWT mint<br/>(5m TTL, voice metadata)"]
     end
 
     subgraph LK["LiveKit Cloud"]
@@ -173,5 +173,5 @@ Built-in protections already active:
 
 ## Verified Environment
 
-- Python 3.12.14, `livekit-agents 1.9.7`, plugins `deepgram/google/cartesia/elevenlabs/groq/silero/turn-detector 1.9.7`
+- Python 3.12.14, `livekit-agents 1.9.7`, plugins `deepgram/google/cartesia/elevenlabs/groq/silero 1.9.7`
 - Node 26.4.0, pnpm 12.4.1, Next.js 15.5.31, React 19, `@livekit/components-react 2.9.26`, `livekit-client 2.26.3`, `livekit-server-sdk 2.21.0`

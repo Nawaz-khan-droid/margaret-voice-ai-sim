@@ -112,8 +112,13 @@ from telemetry import SessionCostTracker, detect_llm_provider, detect_tts_provid
 # Loads agent/.env regardless of cwd; no-op on LiveKit Cloud where secrets are injected.
 load_dotenv(Path(__file__).resolve().parent / ".env")
 
+_raw_log_level = os.getenv("LOG_LEVEL", "INFO").upper()
+_log_level = getattr(logging, _raw_log_level, logging.INFO)
+if not isinstance(_log_level, int):
+    _log_level = logging.INFO
+
 logging.basicConfig(
-    level=os.getenv("LOG_LEVEL", "INFO").upper(),
+    level=_log_level,
     format="%(asctime)s %(levelname)s %(name)s %(message)s",
 )
 logger = logging.getLogger("margaret.agent")
@@ -158,10 +163,11 @@ def build_tts(
 
 
 def build_tts_chain(selected_voice: TTSProvider, settings: Settings) -> lk_tts.FallbackAdapter:
-    """Build native LiveKit TTS FallbackAdapter without non-standard kwargs.
+    """Build native LiveKit TTS FallbackAdapter with sticky failover.
 
     When Cartesia fails (e.g. HTTP 402 credits exhausted), fail over to ElevenLabs
-    free-tier premade voice Lily rather than a Voice Library voice.
+    free-tier premade voice Lily and stay on it for the rest of the session so
+    background recovery checks don't keep probing an exhausted provider.
     """
     if selected_voice == "cartesia":
         primary = build_tts("cartesia", settings)
@@ -173,6 +179,7 @@ def build_tts_chain(selected_voice: TTSProvider, settings: Settings) -> lk_tts.F
         tts=[primary, fallback],
         sample_rate=24000,
         max_retry_per_tts=0,
+        sticky=True,
     )
 
 
@@ -364,19 +371,17 @@ class MargaretAgent(Agent):
         memory.support_mode_active = True
         safe_reason = " ".join((reason or "").split())[:200]
         logger.warning(
-            "[SAFETY] trigger_distress_support prompt=%s reason=%s",
+            "[SAFETY] trigger_distress_support prompt=%s reason_len=%d",
             PROMPT_VERSION,
-            safe_reason,
+            len(safe_reason),
         )
-        asyncio.create_task(
-            publish_support(
-                self._room,
-                {
-                    "type": "support",
-                    "message": SUPPORT_MODE_BANNER_MESSAGE,
-                    "reason": safe_reason,
-                },
-            )
+        await publish_support(
+            self._room,
+            {
+                "type": "support",
+                "message": SUPPORT_MODE_BANNER_MESSAGE,
+                "reason": safe_reason,
+            },
         )
         return (
             "Step out of character now. Say this once calmly and do not role-play further: "
@@ -407,11 +412,14 @@ async def entrypoint(ctx: JobContext) -> None:
         @llm_node.on("llm_availability_changed")
         def _on_llm_availability(ev: Any) -> None:
             nonlocal active_llm
-            if not getattr(ev, "available", True):
+            llm_obj = getattr(ev, "llm", None)
+            available = getattr(ev, "available", True)
+            provider = detect_llm_provider(getattr(llm_obj, "label", ""), fallback=active_llm)
+            if not available and provider == "gemini":
                 active_llm = "groq"
                 tracker.llm_failovers += 1
                 logger.warning("[LLM] failover activated -> %s", FALLBACK_LLM_MODEL)
-            else:
+            elif available and provider == "gemini":
                 active_llm = "gemini"
 
     @tts_adapter.on("tts_availability_changed")
@@ -503,15 +511,23 @@ async def entrypoint(ctx: JobContext) -> None:
 
     ctx.add_shutdown_callback(_on_shutdown_summary)
 
+    async def _disconnect_then_shutdown(reason: str) -> None:
+        try:
+            await ctx.room.disconnect()
+        except Exception as exc:
+            logger.warning("Room disconnect failed reason=%s err=%s", reason, type(exc).__name__)
+        ctx.shutdown(reason)
+
     def _request_shutdown(reason: str, *, disconnect_room: bool = False) -> None:
         if shutdown_event.is_set():
             return
         shutdown_event.set()
         logger.info("Shutting down session room=%s reason=%s", ctx.room.name, reason)
         if disconnect_room:
-            task = asyncio.create_task(ctx.room.disconnect())
+            task = asyncio.create_task(_disconnect_then_shutdown(reason))
             pending.add(task)
             task.add_done_callback(pending.discard)
+            return
         ctx.shutdown(reason)
 
     async def _send_feedback_and_close(reason: str) -> None:
@@ -561,7 +577,8 @@ async def entrypoint(ctx: JobContext) -> None:
     def _on_user_transcribed(ev: Any) -> None:
         nonlocal last_activity_mono
         transcript = str(getattr(ev, "transcript", "") or "").strip()
-        if transcript:
+        is_final = bool(getattr(ev, "is_final", False))
+        if transcript and is_final:
             last_activity_mono = time.monotonic()
 
     @session.on("metrics_collected")
@@ -711,6 +728,10 @@ async def entrypoint(ctx: JobContext) -> None:
         caps_task.cancel()
         if pending:
             await asyncio.gather(*pending, return_exceptions=True)
+        try:
+            await feedback_llm.aclose()
+        except Exception as exc:
+            logger.debug("feedback_llm close skipped: %s", type(exc).__name__)
 
 
 if __name__ == "__main__":

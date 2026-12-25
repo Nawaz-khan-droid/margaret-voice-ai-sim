@@ -5,6 +5,7 @@ import Link from "next/link";
 import { LiveKitRoom } from "@livekit/components-react";
 import { HeartHandshake } from "lucide-react";
 import { SessionView } from "@/components/SessionView";
+import { SourceLink } from "@/components/SourceLink";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import {
   VOICES,
@@ -277,23 +278,8 @@ export default function HomePage() {
               </p>
             </div>
           </div>
-          <div className="flex items-center gap-2">
-            {phase !== "active" && (
-              <nav aria-label="Secondary pages" className="flex items-center gap-0.5 sm:gap-1">
-                <Link
-                  href="/avatar-preview"
-                  className="rounded-lg px-2 py-1.5 text-xs font-medium text-[var(--text-muted)] transition hover:bg-[var(--surface-subtle)] hover:text-[var(--text)] sm:px-2.5"
-                >
-                  Avatar
-                </Link>
-                <Link
-                  href="/design-note"
-                  className="rounded-lg px-2 py-1.5 text-xs font-medium text-[var(--text-muted)] transition hover:bg-[var(--surface-subtle)] hover:text-[var(--text)] sm:px-2.5"
-                >
-                  Design Note
-                </Link>
-              </nav>
-            )}
+          <div className="flex shrink-0 items-center gap-2">
+            <SourceLink />
             <ThemeToggle />
           </div>
         </header>
@@ -408,6 +394,29 @@ export default function HomePage() {
               </p>
             )}
           </section>
+        )}
+
+        {phase !== "active" && (
+          <nav
+            aria-label="More about this project"
+            className="mt-5 flex items-center justify-center gap-5 text-xs font-medium text-[var(--text-muted)]"
+          >
+            <Link
+              href="/design-note"
+              className="whitespace-nowrap transition hover:text-[var(--text)]"
+            >
+              Design Note
+            </Link>
+            <span aria-hidden="true" className="text-[var(--border-strong)]">
+              ·
+            </span>
+            <Link
+              href="/avatar-preview"
+              className="whitespace-nowrap transition hover:text-[var(--text)]"
+            >
+              Avatar Preview
+            </Link>
+          </nav>
         )}
 
         {phase === "active" && connection && (

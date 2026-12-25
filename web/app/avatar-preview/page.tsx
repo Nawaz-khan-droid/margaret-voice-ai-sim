@@ -3,6 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { ArrowLeft, Video } from "lucide-react";
+import { SourceLink } from "@/components/SourceLink";
 import { ThemeToggle } from "@/components/ThemeToggle";
 
 const ANAM_FRAME_URL =
@@ -16,18 +17,13 @@ export default function AvatarPreviewPage() {
       <header className="mb-6 flex items-center justify-between gap-3">
         <Link
           href="/"
-          className="inline-flex items-center gap-1.5 text-xs font-medium text-[var(--text-muted)] transition hover:text-[var(--text)]"
+          className="inline-flex h-9 items-center gap-1.5 whitespace-nowrap rounded-xl px-2 text-xs font-medium text-[var(--text-muted)] transition hover:bg-[var(--surface-subtle)] hover:text-[var(--text)]"
         >
-          <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
-          Back to voice simulator
+          <ArrowLeft className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+          Back to simulator
         </Link>
-        <div className="flex items-center gap-2">
-          <Link
-            href="/design-note"
-            className="rounded-lg px-2.5 py-1.5 text-xs font-medium text-[var(--text-muted)] transition hover:bg-[var(--surface-subtle)] hover:text-[var(--text)]"
-          >
-            Design Note
-          </Link>
+        <div className="flex shrink-0 items-center gap-2">
+          <SourceLink />
           <ThemeToggle />
         </div>
       </header>

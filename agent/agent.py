@@ -49,6 +49,7 @@ except ImportError:
     lk_groq = None  # type: ignore[assignment]
 
 from config import (
+    AGENT_NAME,
     CARTESIA_MODEL,
     CARTESIA_SPEED,
     CARTESIA_VOICE_ID,
@@ -750,5 +751,6 @@ if __name__ == "__main__":
         WorkerOptions(
             entrypoint_fnc=entrypoint,
             prewarm_fnc=prewarm,
+            agent_name=AGENT_NAME,
         )
     )

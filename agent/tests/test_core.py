@@ -9,6 +9,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from config import (
+    AGENT_NAME,
     CARTESIA_USD_PER_1M_CHARS,
     DEEPGRAM_STT_USD_PER_MIN,
     ELEVENLABS_FALLBACK_VOICE_ID,
@@ -100,6 +101,7 @@ class SettingsTests(unittest.TestCase):
         self.assertEqual(LLM_MAX_OUTPUT_TOKENS, 250)
         self.assertGreater(FEEDBACK_MAX_OUTPUT_TOKENS, LLM_MAX_OUTPUT_TOKENS)
         self.assertEqual(ELEVENLABS_FALLBACK_VOICE_ID, "pFZP5JQG7iQjIQuC4Bku")
+        self.assertEqual(AGENT_NAME, "margaret")
 
 
 class TranscriptEventTests(unittest.TestCase):

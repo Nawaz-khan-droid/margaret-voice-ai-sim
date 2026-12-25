@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
-import { AccessToken } from "livekit-server-sdk";
-import { isVoiceProvider, type VoiceProvider } from "@/lib/contract";
+import { AccessToken, RoomAgentDispatch, RoomConfiguration } from "livekit-server-sdk";
+import { AGENT_NAME, isVoiceProvider, type VoiceProvider } from "@/lib/contract";
 import {
   checkTokenRateLimit,
   extractClientIp,
@@ -156,6 +156,10 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
     canPublish: true,
     canSubscribe: true,
     canPublishData: true,
+  });
+  // Explicit dispatch ensures only the named Margaret worker joins this room.
+  token.roomConfig = new RoomConfiguration({
+    agents: [new RoomAgentDispatch({ agentName: AGENT_NAME })],
   });
 
   try {

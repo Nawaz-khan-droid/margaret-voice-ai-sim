@@ -25,6 +25,7 @@ export function isVoiceProvider(value: unknown): value is VoiceProvider {
   return value === "cartesia" || value === "elevenlabs";
 }
 
+export const AGENT_NAME = "margaret";
 export const TRANSCRIPT_TOPIC = "margaret.transcript";
 export const METRICS_TOPIC = "margaret.metrics";
 export const SUPPORT_TOPIC = "margaret.support";

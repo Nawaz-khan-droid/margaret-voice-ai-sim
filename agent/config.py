@@ -15,6 +15,8 @@ TTSProvider = Literal["cartesia", "elevenlabs"]
 LLMProvider = Literal["gemini", "groq"]
 VALID_TTS_PROVIDERS: tuple[TTSProvider, ...] = ("cartesia", "elevenlabs")
 DEFAULT_TTS_PROVIDER: TTSProvider = "cartesia"
+# Explicit LiveKit dispatch target (must match AGENT_NAME in web/lib/contract.ts).
+AGENT_NAME = "margaret"
 
 # Speech-to-text (Deepgram Nova-3, multilingual streaming).
 STT_MODEL = "nova-3"

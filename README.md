@@ -15,7 +15,7 @@ Voice AI aged-care communication practice: talk live with **Margaret**, an 82-ye
   <img src="https://img.shields.io/badge/Vercel-000000?style=for-the-badge&logo=vercel&logoColor=white" alt="Vercel" />
 </p>
 <p align="center">
-  <img src="https://img.shields.io/badge/Deepgram_Nova--3-13EF93?style=for-the-badge&logo=deepgram&logoColor=000000" alt="Deepgram Nova-3" />
+  <img src="https://img.shields.io/badge/Deepgram_Nova--3-E042FF?style=for-the-badge" alt="Deepgram Nova-3" />
   <img src="https://img.shields.io/badge/Gemini_3.5_Flash--Lite-4285F4?style=for-the-badge&logo=googlegemini&logoColor=white" alt="Gemini 3.5 Flash-Lite" />
   <img src="https://img.shields.io/badge/GroqCloud_API_·_gpt--oss--120b-F55036?style=for-the-badge&logoColor=white" alt="GroqCloud API openai/gpt-oss-120b" />
   <img src="https://img.shields.io/badge/Cartesia_Sonic--3-111827?style=for-the-badge&logoColor=white" alt="Cartesia Sonic-3" />
